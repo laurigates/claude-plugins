@@ -29,12 +29,15 @@ All skills are located in the `skills/` directory:
   - External contributor handling
   - Action gotchas: branch-dispatch validation skip that reports success, denials reported only as a count, bot-actor refusal after a `github.token` push
 
-- **github-actions-auth-security** - Authentication and security
+- **github-actions-claude-auth** - Signing Claude in to a provider
   - Anthropic Direct API configuration
   - AWS Bedrock with OIDC
   - Google Vertex AI setup
-  - Secrets management and rotation
-  - Permission scoping
+  - Key rotation and per-provider troubleshooting
+
+- **github-actions-hardening** - Securing a workflow
+  - Permission scoping and secrets exposure
+  - Script injection and fork pull requests
   - Commit signing
   - Prompt injection prevention
 
@@ -213,7 +216,8 @@ trigger phrase, and external contributors.
 
 - **Tools and MCP servers**: `claude_args` with `--allowedTools`,
   `--disallowedTools` and `--mcp-config` — see the `github-actions-mcp-config` skill
-- **Authentication and hardening**: see the `github-actions-auth-security` skill.
+- **Authentication**: see the `github-actions-claude-auth` skill.
+- **Hardening**: see the `github-actions-hardening` skill.
   Claude's commits are unsigned unless `use_commit_signing` or `ssh_signing_key`
   is set
 

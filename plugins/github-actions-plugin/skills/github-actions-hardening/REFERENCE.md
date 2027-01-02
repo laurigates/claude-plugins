@@ -1,6 +1,6 @@
-# GitHub Actions Authentication and Security - Reference
+# GitHub Actions Hardening - Reference
 
-Commit-security verification, the full pre-deployment/monitoring/incident-response checklist, and per-provider troubleshooting for Claude Code GitHub Actions workflows.
+Commit-security verification, the full pre-deployment/monitoring/incident-response checklist, and permission errors for Claude Code GitHub Actions workflows.
 
 ## Commit Security
 
@@ -70,21 +70,6 @@ CODEOWNERS file keeps earning its place.
 
 ## Troubleshooting
 
-### Authentication Failures
-```bash
-# Verify secret exists (names only)
-gh secret list
-
-# Test API key locally
-# Any current model ID works here; a retired ID returns not_found_error and
-# looks like a bad key, which returns authentication_error
-curl https://api.anthropic.com/v1/messages \
-  -H "x-api-key: $ANTHROPIC_API_KEY" \
-  -H "anthropic-version: 2023-06-01" \
-  -H "content-type: application/json" \
-  -d '{"model":"claude-haiku-5-5","max_tokens":10,"messages":[{"role":"user","content":"test"}]}'
-```
-
 ### Permission Denied Errors
 ```yaml
 # Ensure proper permissions
@@ -100,32 +85,3 @@ permissions:
 # Verify GitHub App installation
 # Settings → GitHub Apps → Claude
 ```
-
-### AWS Bedrock Issues
-```bash
-# Verify IAM role
-aws sts get-caller-identity
-
-# Which inference-profile ids exist in the region
-aws bedrock list-inference-profiles --region us-west-2 \
-  --query "inferenceProfileSummaries[?contains(inferenceProfileId, 'anthropic')].inferenceProfileId"
-```
-
-"Not authorized to perform sts:AssumeRoleWithWebIdentity" means the role's trust
-policy does not match the token: compare its `sub` condition with the
-repository, branch or environment the job runs in, and check `id-token: write`.
-
-### Vertex AI Issues
-```bash
-# Which account is active
-gcloud auth list
-
-# Roles granted to the service account
-gcloud projects get-iam-policy "$PROJECT_ID" \
-  --flatten='bindings[].members' \
-  --filter="bindings.members:serviceAccount:$SERVICE_ACCOUNT" \
-  --format='value(bindings.role)'
-```
-
-A 404 for a model usually means it is not enabled in Model Garden, or not
-offered in `CLOUD_ML_REGION`.

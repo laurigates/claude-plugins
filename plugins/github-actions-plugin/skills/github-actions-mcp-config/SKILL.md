@@ -16,7 +16,7 @@ allowed-tools: Bash(actionlint *), Bash(gh run list *), Read, Write, Edit, Grep,
 |---|---|
 | Wiring `--mcp-config` JSON into `anthropics/claude-code-action@v1` | Designing the workflow trigger, permissions block, or job structure |
 | Constraining tool access via `--allowedTools` / `--disallowedTools` patterns | Authoring PR-review, issue-triage, or CI-failure-autofix prompts |
-| Adding a Python (uvx) or Node MCP server with secret-backed env vars | Setting up the auth method (API key vs Bedrock vs Vertex) — see github-actions-auth-security |
+| Adding a Python (uvx) or Node MCP server with secret-backed env vars | Setting up the auth method (API key vs Bedrock vs Vertex) — see github-actions-claude-auth |
 
 Expert knowledge for configuring MCP (Model Context Protocol) servers in GitHub Actions workflows, including tool permissions and multi-server coordination.
 
@@ -221,4 +221,4 @@ actionlint .github/workflows/claude.yml
 gh run list --workflow=claude.yml
 ```
 
-For authentication methods and security best practices, see the github-actions-auth-security skill. For workflow design patterns, see the claude-code-github-workflows skill.
+For authentication methods, see the github-actions-claude-auth skill; for security practices, github-actions-hardening. For workflow design patterns, see the claude-code-github-workflows skill.

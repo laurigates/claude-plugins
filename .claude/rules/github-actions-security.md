@@ -85,7 +85,7 @@ an argument over an inline shell script.
 > `prompt:` block consumes the same untrusted context. Treat issue/PR/comment
 > content as untrusted input in the prompt (strip hidden instructions, validate
 > format) — this is *prompt* injection, the sibling of *shell* injection above.
-> See `github-actions-plugin:github-actions-auth-security`.
+> See `github-actions-plugin:github-actions-hardening`.
 
 ## Skills that must follow this rule
 
@@ -94,7 +94,7 @@ in its examples:
 
 | Skill | Surface |
 |-------|---------|
-| `github-actions-plugin:github-actions-auth-security` | Canonical permissions / secrets / injection guidance |
+| `github-actions-plugin:github-actions-hardening` | Canonical permissions / secrets / injection guidance |
 | `github-actions-plugin:claude-code-github-workflows` | Claude Code workflow templates |
 | `github-actions-plugin:github-workflow-auto-fix` | `Auto-fix:` and reusable-workflow templates |
 | `configure-plugin:ci-workflows` | Canonical workflow shapes (build, test, release) |
@@ -108,5 +108,5 @@ When you add a new workflow-scaffolding skill, register it here.
 
 - `.claude/rules/version-pinning.md` — SHA pinning of `uses:` refs (checklist item 3), Renovate-managed
 - `.claude/rules/workflow-naming.md` — `<Domain>: <Action>` naming for the same workflow surface
-- `github-actions-plugin:github-actions-auth-security` — the skill that carries the worked examples
+- `github-actions-plugin:github-actions-hardening` — the skill that carries the worked examples
 - GitHub [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) — upstream source

@@ -213,7 +213,7 @@ jobs:
 > run inside untrusted files. If the head's files are needed, check them out
 > into a subdirectory (`path: pr-head`) and pass `--add-dir pr-head`. Do **not**
 > add build or test steps, and treat the PR title, body and diff as untrusted
-> input. See `github-actions-auth-security`.
+> input. See `github-actions-hardening`.
 
 ```yaml
 name: "Claude: Review external contributions"
