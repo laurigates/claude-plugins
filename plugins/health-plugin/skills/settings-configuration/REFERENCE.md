@@ -25,6 +25,8 @@ Each set lists narrow rules, one per command family. Built-in read-only commands
 }
 ```
 
+Leave out `Bash(git branch *)`: it also approves branch deletion (`-D`).
+
 The `ask` rule keeps every push behind a prompt, including a push chained after an allowed command (`git commit -m x && git push`), because an ask rule fires when any subcommand matches.
 
 ### GitHub CLI
@@ -57,7 +59,8 @@ Name the verbs, so a rule meant for reading PRs does not also approve `gh pr mer
       "Bash(npm run lint *)",
       "Bash(bun test *)",
       "Bash(biome check *)",
-      "Bash(pre-commit run *)"
+      "Bash(pre-commit run *)",
+      "Bash(gitleaks dir *)"
     ]
   }
 }
