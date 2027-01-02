@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.1](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v4.0.0...tools-plugin-v4.0.1) (2027-01-02)
+
+
+### Documentation
+
+* shorten two skill descriptions to 200 characters ([52666c7](https://github.com/laurigates/claude-plugins/commit/52666c716619405dc65add2ade679f799337cfa0)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+* **tools-plugin:** shorten zsh-gotchas ([e6c044d](https://github.com/laurigates/claude-plugins/commit/e6c044d3bd34d237e27c9cdd08047b5bfe01f390)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [4.0.0](https://github.com/laurigates/claude-plugins/compare/tools-plugin-v3.0.0...tools-plugin-v4.0.0) (2026-12-31)
 
 

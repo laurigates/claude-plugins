@@ -26,7 +26,7 @@
       "name": "agent-patterns-plugin",
       "source": "./plugins/agent-patterns-plugin",
       "description": "Agent configuration utilities - project assimilation, config auditing, teammate definitions, MCP management, MCP code execution patterns",
-      "version": "2.71.1",
+      "version": "2.71.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -283,7 +283,7 @@
       "name": "comfyui-plugin",
       "source": "./plugins/comfyui-plugin",
       "description": "ComfyUI custom-node pack lifecycle - scaffold a pack, create + seed the repo, open the gitops adoption PR, publish to the Comfy Registry, and add README screenshots",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "author": {
         "name": "Lauri Gates"
       },
@@ -344,7 +344,7 @@
       "name": "configure-plugin",
       "source": "./plugins/configure-plugin",
       "description": "Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration",
-      "version": "1.55.4",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -462,7 +462,7 @@
       "name": "feedback-plugin",
       "source": "./plugins/feedback-plugin",
       "description": "Session feedback analysis - capture skill bugs as GitHub issues and learn from weekly friction across sessions",
-      "version": "1.24.1",
+      "version": "1.24.2",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -525,7 +525,7 @@
       "name": "git-plugin",
       "source": "./plugins/git-plugin",
       "description": "Git workflows - commits, branches, PRs, issue processing, conflict resolution, and repository management",
-      "version": "4.1.1",
+      "version": "4.1.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -558,7 +558,7 @@
       "name": "github-actions-plugin",
       "source": "./plugins/github-actions-plugin",
       "description": "GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix",
-      "version": "2.1.2",
+      "version": "3.0.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -579,7 +579,7 @@
       "name": "health-plugin",
       "source": "./plugins/health-plugin",
       "description": "Diagnose and fix Claude Code configuration issues - plugin registry, settings, hooks, MCP servers",
-      "version": "1.27.1",
+      "version": "1.28.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -783,7 +783,7 @@
       "name": "macos-plugin",
       "source": "./plugins/macos-plugin",
       "description": "macOS-specific dev environment tooling - LaunchServices health, incident postmortems for kernel panics, WindowServer hangs, and long-uptime drift",
-      "version": "2.2.0",
+      "version": "2.2.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -821,7 +821,7 @@
       "name": "networking-plugin",
       "source": "./plugins/networking-plugin",
       "description": "Network diagnostics, reconnaissance, monitoring, HTTP load testing, and a one-run local network health and safety check - trippy, gping, ss, RustScan, nmap, bandwhich, sniffnet, oha, fping, networkQuality",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "author": {
         "name": "Lauri Gates",
         "url": "https://github.com/laurigates"
@@ -999,7 +999,7 @@
       "name": "session-plugin",
       "source": "./plugins/session-plugin",
       "description": "Session bookends - spinup briefing, wrap-up capture, end-of-session orchestration, knowledge distillation, and Workflow-script capture",
-      "version": "1.27.1",
+      "version": "1.27.2",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1060,7 +1060,7 @@
       "name": "testing-plugin",
       "source": "./plugins/testing-plugin",
       "description": "Test execution, TDD workflow, and testing strategies",
-      "version": "3.34.3",
+      "version": "3.35.0",
       "author": {
         "name": "Lauri Gates"
       },
@@ -1082,7 +1082,7 @@
       "name": "tools-plugin",
       "source": "./plugins/tools-plugin",
       "description": "General utilities - fd, rg, jq, yq, nushell, shell, mermaid, d2",
-      "version": "4.0.0",
+      "version": "4.0.1",
       "author": {
         "name": "Lauri Gates"
       },

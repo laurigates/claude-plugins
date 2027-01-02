@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.71.2](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.71.1...agent-patterns-plugin-v2.71.2) (2027-01-02)
+
+
+### Documentation
+
+* **agent-patterns-plugin:** point to test-teeth-check ([20a59ab](https://github.com/laurigates/claude-plugins/commit/20a59ab43d8ceb4b361fcc76774da25d0bcb27f4)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+* **agent-patterns-plugin:** shorten mcp-server-authoring ([144cbe2](https://github.com/laurigates/claude-plugins/commit/144cbe2e2d86cbedcab4fd8d9fd0c95a735f41ce)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [2.71.1](https://github.com/laurigates/claude-plugins/compare/agent-patterns-plugin-v2.71.0...agent-patterns-plugin-v2.71.1) (2027-01-01)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v2.0.0...networking-plugin-v2.0.1) (2027-01-02)
+
+
+### Documentation
+
+* **networking-plugin:** shorten network-diagnostics ([3477c56](https://github.com/laurigates/claude-plugins/commit/3477c561095a9ac7acedbb1ea40343ec26e8d89b)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [2.0.0](https://github.com/laurigates/claude-plugins/compare/networking-plugin-v1.5.2...networking-plugin-v2.0.0) (2026-12-31)
 
 

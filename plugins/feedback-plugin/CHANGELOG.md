@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.2](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.24.1...feedback-plugin-v1.24.2) (2027-01-02)
+
+
+### Documentation
+
+* **feedback-plugin:** shorten feedback-session ([777518d](https://github.com/laurigates/claude-plugins/commit/777518dd988f3aa2d54ef73bae56afbb60e251df)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [1.24.1](https://github.com/laurigates/claude-plugins/compare/feedback-plugin-v1.24.0...feedback-plugin-v1.24.1) (2027-01-01)
 
 

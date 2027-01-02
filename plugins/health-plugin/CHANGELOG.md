@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.27.1...health-plugin-v1.28.0) (2027-01-02)
+
+
+### Features
+
+* **health-plugin:** cover settings hardening in settings-configuration ([4b32a89](https://github.com/laurigates/claude-plugins/commit/4b32a895431468f27c23f4a601f4e0a36acfbb91)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [1.27.1](https://github.com/laurigates/claude-plugins/compare/health-plugin-v1.27.0...health-plugin-v1.27.1) (2027-01-01)
 
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.55.4...configure-plugin-v2.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **configure-plugin:** the skill claude-security-settings is gone. Use
+
+### Features
+
+* **configure-plugin:** remove claude-security-settings ([e87e7b5](https://github.com/laurigates/claude-plugins/commit/e87e7b572dcb69956f70aacdf1d7dca0a97ddb01)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
+
+### Documentation
+
+* **configure-plugin:** shorten configure-claude-plugins ([9492077](https://github.com/laurigates/claude-plugins/commit/9492077b771c655a2e7707451e3f8e9eeee62b6c)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [1.55.4](https://github.com/laurigates/claude-plugins/compare/configure-plugin-v1.55.3...configure-plugin-v1.55.4) (2026-12-31)
 
 
