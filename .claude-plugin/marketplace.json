@@ -503,7 +503,7 @@
       "name": "foundryvtt-plugin",
       "source": "./plugins/foundryvtt-plugin",
       "description": "FoundryVTT module lifecycle - scaffold a v13 module (Vite + TS + bun), create + seed the repo, open the gitops adoption PR",
-      "version": "1.6.6",
+      "version": "2.0.0",
       "author": {
         "name": "Lauri Gates"
       },
