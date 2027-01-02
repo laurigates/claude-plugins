@@ -479,3 +479,32 @@ Access).
 |--------|----------|-------------|
 | `CLAUDE_CODE_OAUTH_TOKEN` | One of the two | Claude Code OAuth token |
 | `ANTHROPIC_API_KEY` | One of the two | Anthropic API key |
+
+## Architecture
+
+Single-repo inline (default):
+
+```
+workflow_run (failure)
+        |
+        v
+  Gather logs & context
+        |
+        v
+  Claude analyzes failure
+        |
+    +---+---+
+    |       |
+    v       v
+  Fixable  Complex/External
+    |       |
+    v       v
+  Fix &    Open issue
+  push     with analysis
+    |       |
+    v       v
+  Comment  Comment on PR
+  on PR    linking issue
+```
+
+The reusable variant wraps the same analyze→fix/issue core in a `workflow_call` definition fronted by a thin caller (`workflow_run` + `workflow_dispatch` with fan-out and a dedup gate). See § Reusable Workflow and § Cross-Repository Usage.
