@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "blender-plugin",
+  "version": "1.0.0",
+  "description": "Headless Blender 5.x from Python: geometry nodes, physics and cloth, liquid and fire, hair and fur, character animation and lip sync, camera work and lighting, Grease Pencil 2D animation, and game assets baked to GLB",
+  "author": {
+    "name": "Lauri Gates",
+    "url": "https://github.com/laurigates"
+  },
+  "repository": "https://github.com/laurigates/claude-plugins",
+  "license": "MIT",
+  "keywords": [
+    "blender",
+    "bpy",
+    "geometry-nodes",
+    "physics",
+    "cloth",
+    "mantaflow",
+    "fluid",
+    "hair",
+    "fur",
+    "rigging",
+    "animation",
+    "lip-sync",
+    "cinematography",
+    "grease-pencil",
+    "baking",
+    "gltf"
+  ]
+}

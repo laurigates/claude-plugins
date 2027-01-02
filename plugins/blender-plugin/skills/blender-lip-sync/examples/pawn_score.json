@@ -1,0 +1,12 @@
+{
+  "text": "A pawn that runs two squares and lands beside an enemy pawn can be taken as if it had moved only one.",
+  "gestures": [
+    {"at": 0.30, "hold": 0.25, "left": "open", "right": "open"},
+    {"at": 1.05, "hold": 0.75, "right": "two", "left": "low"},
+    {"at": 2.60, "hold": 0.50, "left": "open", "right": "low"},
+    {"at": 4.10, "hold": 0.45, "left": "low", "right": "sweep"},
+    {"at": 5.50, "hold": 0.60, "right": "one", "left": "low"}
+  ],
+  "blinks": [0.08, 2.00, 3.33, 4.88, 6.35],
+  "gaze": [[0.0, 0.0, 0.0], [0.95, -0.10, 0.02], [1.75, 0.0, 0.0], [2.45, 0.08, -0.05], [3.2, 0.0, 0.0], [5.4, -0.09, 0.02], [6.0, 0.0, 0.0]]
+}

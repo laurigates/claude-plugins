@@ -175,6 +175,33 @@
       "category": "development"
     },
     {
+      "name": "blender-plugin",
+      "source": "./plugins/blender-plugin",
+      "description": "Headless Blender 5.x from Python: geometry nodes, physics and cloth, liquid and fire, hair and fur, character animation and lip sync, camera work and lighting, Grease Pencil 2D animation, and game assets baked to GLB",
+      "version": "1.0.0",
+      "author": {
+        "name": "Lauri Gates",
+        "url": "https://github.com/laurigates"
+      },
+      "license": "MIT",
+      "repository": "https://github.com/laurigates/claude-plugins",
+      "keywords": [
+        "blender",
+        "bpy",
+        "geometry-nodes",
+        "physics",
+        "cloth",
+        "mantaflow",
+        "fluid",
+        "hair",
+        "fur",
+        "rigging",
+        "grease-pencil",
+        "gltf"
+      ],
+      "category": "development"
+    },
+    {
       "name": "blog-plugin",
       "source": "./plugins/blog-plugin",
       "description": "Blog post creation - project logs, technical write-ups, personal documentation",
