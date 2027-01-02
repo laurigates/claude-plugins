@@ -3,7 +3,7 @@ name: upstream-pr-contribution
 description: "Opening or updating a pull request against a repository you do not own. Use when opening or pushing to one: read CONTRIBUTING.md in full, run the branch preflight, meet the gates bots enforce."
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/upstream-pr-preflight.sh *), Bash(gh api *), Bash(base64 *), Bash(gh pr view *), Bash(gh pr checks *), Bash(gh pr create *), Bash(git diff *), Bash(git log *), Agent, Read, Grep, Glob, TodoWrite
 created: 2026-08-06
-modified: 2026-12-23
+modified: 2027-01-02
 reviewed: 2026-09-12
 ---
 
@@ -100,22 +100,11 @@ touches.
    returns verdicts, so run it on Opus, not haiku
    (`agent-and-tool-selection.md` § cold-read exception).
 
-> Evidence (2026-12, `Ralim/IronOS#2262`): a driver split out of a T90 bring-up
-> claimed a clock-stretch change the diff no longer made, guarded shared code
-> with `#ifndef N32L40X`, and named the T90 in a device-independent driver. The
-> review flagged all four in one pass. `lamaalrajih/kicad-mcp#19` shipped two
-> runtime breaks for the same reason.
-
 ## Pace PRs to one repository
 
 Open the next PR to a repository after the maintainer has answered the last
 ones, and combine related changes into one. A burst reads as noise, and the
 maintainer closes PRs in bulk without reviewing them.
-
-> Evidence (2026-12 audit of 190 upstream PRs): `hacksider/Deep-Live-Cam` got 31
-> PRs in about two days; 7 merged, 24 closed, most without a stated reason, and
-> the maintainer asked to "combine your Pull requests into few based on
-> category". `ynqa/jnv` holds 8 open PRs with no maintainer reply.
 
 ## Check the outcome, not the reaction
 
@@ -130,12 +119,6 @@ intended thing.
 If the outcome cannot be observed yet (no hardware at hand, no access to the
 service), open the PR with `gh pr create --draft` and say in the description
 which observable is still unchecked.
-
-> Evidence (2026-11, `fablabnbg/inkscape-silhouette#405`): a cutter sent a new
-> blade-depth command reported `moving` for 10 s, which was read as "the command
-> works", and the issue and PR were filed. The blade's own depth indicator later
-> showed it landing at 9, then 6, for a requested 1. The PR went back to draft,
-> and a second commit added the tool-select command the depth needed.
 
 ## Writing the description
 
@@ -173,11 +156,6 @@ Claude still drafts the body for the user to verify:
   instead of opening the PR:
   `gh pr create -R <owner>/<repo> --head <fork-owner>:<branch> -F pr-body.md`
 
-> Evidence (2026-12, `Ralim/IronOS#2276`): the template said "Do NOT use the
-> LLM to write the PR", and Claude first returned an empty template. The user
-> asked for a draft to verify; prose-check fixed two candidates and the cold
-> read caught an unexplained byte count and an unticked attestation box.
-
 ## Bots enforce on a deadline
 
 Compliance bots comment within ~60s of opening and frequently carry a hard
@@ -188,15 +166,6 @@ walking away — an upstream PR is not done when `gh pr create` returns.
 Fixing compliance re-runs the checks; the original bot comments **stay on the
 thread** and are not retracted. The checks, not the comments, are the live
 signal — read `gh pr checks`, and note the newer run id.
-
-> Evidence (2026-07, `anomalyco/opencode#39147`): I read the first 60 lines of
-> CONTRIBUTING.md, concluded the PR "fits their bug-fixes category", and opened
-> it. Two bots fired in 60 seconds — missing linked issue, missing template
-> sections, 2-hour auto-close. Line 180 held an Issue First Policy; line 204
-> held "No AI-Generated Walls of Text", which the original description was a
-> textbook instance of. Recovered by opening issue #39163 and rewriting to the
-> template at roughly half the length, but the *style* violation would have
-> cost the PR its reading regardless of the green checks.
 
 ## Relationship to sibling rules
 
@@ -210,10 +179,6 @@ signal — read `gh pr checks`, and note the newer run id.
 - `github-metadata-hygiene.md` — the metadata checklist for repos *we* own;
   upstream repos impose their own, stricter, and enforced by bot.
 
-## Rationale
+## Evidence
 
-The asymmetry is stark: reading two files to the end costs one minute, and
-skipping it costs a bot-blocked PR on a countdown, a scramble to open a
-retroactive issue, and — worse, because nothing reports it — a description
-written in exactly the register the maintainers said they ignore. The top of
-CONTRIBUTING.md is marketing; the bottom is the contract.
+The dated PRs behind each section: [REFERENCE.md](REFERENCE.md).
