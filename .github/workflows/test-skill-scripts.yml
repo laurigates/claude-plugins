@@ -258,6 +258,16 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
 
+      # comfyui-node-scaffold's test-generated-packs-pass-checks.sh builds each
+      # generated pack with bun (#2224). The version is the one the generator
+      # writes into a pack's .bun-version, so CI tests what a new pack gets.
+      - name: Install bun
+        run: |
+          version="$(sed -n 's/^BUN_VERSION = "\(.*\)"$/\1/p' plugins/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py)"
+          test -n "$version"
+          npm install -g "bun@${version}"
+          bun --version
+
       # cargo-generate is the generator behind foundryvtt-module-scaffold, so
       # every test of that skill generates modules with it. Absent, they SKIP;
       # installed, they actually run (#2221).

@@ -33,6 +33,9 @@ plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-a
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-biome-markdown-off.sh
 plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-fleet-drift.sh
 
+# bun and uv  (workflow: "Install bun" and "Set up uv")
+plugins/comfyui-plugin/skills/comfyui-node-scaffold/scripts/tests/test-generated-packs-pass-checks.sh
+
 # ast-grep  (workflow: "Install ast-grep")
 plugins/code-quality-plugin/skills/code-antipatterns/scripts/tests/test-rules-project.sh
 plugins/code-quality-plugin/skills/code-hidden-failures/scripts/tests/test-rules-project.sh
