@@ -260,6 +260,5 @@ advisory:
 # skills were merged into their configure-* siblings' REFERENCE.md files.
 reference_skills:
   - ci-workflows
-  - claude-security-settings
   - openfeature
   - go-feature-flag

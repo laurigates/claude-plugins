@@ -163,7 +163,7 @@ while read -r fname; do
   [ -n "$fname" ] || continue
   # Only judge names that look like skills of this plugin.
   case "$fname" in
-    configure-*|config-sync|*-standards|ci-workflows|claude-security-settings|openfeature|go-feature-flag|multi-repo-discipline) ;;
+    configure-*|config-sync|*-standards|ci-workflows|openfeature|go-feature-flag|multi-repo-discipline) ;;
     *) continue ;;
   esac
   if ! grep -qx "$fname" <<<"$manifest_names"; then

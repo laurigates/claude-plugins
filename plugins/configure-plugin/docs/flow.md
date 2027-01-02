@@ -73,7 +73,7 @@ Component columns mirror `components.yaml`; reference skills
 | Containers & Deploy | `configure-dockerfile`, `configure-container`, `configure-skaffold` | |
 | Testing | `configure-tests`, `configure-coverage`, `configure-api-tests`, `configure-integration-tests`, `configure-load-tests`, `configure-memory-profiling`, `configure-ux-testing` | |
 | Code Quality | `configure-linting`, `configure-formatting`, `configure-dead-code` | |
-| Security | `configure-security` | `claude-security-settings` |
+| Security | `configure-security` | |
 | Documentation | `configure-docs`, `configure-readme`, `configure-surface` | |
 | Feature Flags | `configure-feature-flags` | `openfeature`, `go-feature-flag` |
 | Package Management | `configure-package-management`, `configure-mise`, `configure-cache-busting` | |
