@@ -2217,7 +2217,7 @@ check_skill_body() {
       done
     fi
 
-    # Regression: claude-security-settings must warn that flag-scoped deny rules
+    # Regression: settings-configuration must warn that flag-scoped deny rules
     # belong in the space form ("Bash(git push --force *)"), never the colon form
     # ("Bash(git push --force:*)"). The colon form was observed prefix-matching
     # longer flags sharing the prefix — "git push --force:*" also matched
@@ -2225,7 +2225,7 @@ check_skill_body() {
     # form (a deny rule holds in every permission mode).
     # Evidence: laurigates/loractl#39, issue #2038. Anchor on the two markers of
     # the warning; a bulk edit dropping the caveat would remove both.
-    if [ "$skill_name" = "claude-security-settings" ] && [ "$plugin" = "configure-plugin" ]; then
+    if [ "$skill_name" = "settings-configuration" ] && [ "$plugin" = "health-plugin" ]; then
       for token in '--force-with-lease' 'Bash(git push --force *)'; do
         if ! grep -qF -- "$token" "$skill_file"; then
           issues+=("❌ ${plugin}/${skill_name}: SKILL.md must retain the flag-scoped deny-rule warning marker '${token}' (colon-form :* deny rules widen to longer flags — issue #2038)")
