@@ -32,6 +32,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -54,6 +56,7 @@ DEFAULT_ROOT = HOME / ".claude" / "projects"
 # read gave 15 post-fix / 12 legacy; recovering the same events from the raw
 # transcripts corrected it to 27 / 0).
 EVIDENCE_MAX_CHARS = 1200
+GITLEAKS_TIMEOUT_S = 120
 
 # A hook block is identified by the harness's own wrapper prose, never by a
 # bare "exit code 2": that phrase appears verbatim in ordinary tool output
@@ -97,7 +100,28 @@ CLASSIFIER_REASON_NEEDLES = (
     ("destructive or unwanted", "destructive-or-unwanted"),
     ("unauthorized access", "unauthorized-access"),
 )
-SECRET_RE = re.compile(r"\b[A-Za-z0-9_\-]{32,}\b")
+# Evidence can end up in public issues, so secrets are cut before it leaves the
+# parser (#4284). gitleaks finds them when it is installed (redact_events); these
+# patterns are the second layer, and the only one without it. Known prefixes
+# match at any plausible length: an AWS key id is 20 characters, and a token cut
+# off by a log line is shorter than gitleaks expects. What has no known prefix is
+# cut by length alone: over 40 characters, or from 32 without gitleaks, where a
+# git SHA is kept.
+SECRET_PREFIX_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:"
+    r"gh[pousr]_[A-Za-z0-9]{16,}"
+    r"|github_pat_[A-Za-z0-9_]{16,}"
+    r"|glpat-[A-Za-z0-9_\-]{16,}"
+    r"|sk-[A-Za-z0-9_\-]{16,}"
+    r"|xox[abeoprs]-[A-Za-z0-9\-]{10,}"
+    r"|(?:AKIA|ASIA)[A-Z0-9]{16}"
+    r"|AIza[A-Za-z0-9_\-]{16,}"
+    r"|hf_[A-Za-z0-9]{16,}"
+    r"|npm_[A-Za-z0-9]{16,}"
+    r")"
+)
+SECRET_RE = re.compile(r"[A-Za-z0-9_\-]{32,}")
+GIT_SHA_RE = re.compile(r"[0-9a-f]{40}")
 
 # Hook output that is NOT a PreToolUse block reaches the transcript as a meta
 # user record rather than a tool_result: `isMeta: true`, string content
@@ -182,15 +206,74 @@ QA_CONTAINS_RE = re.compile(
 )
 
 
-def redact(text: str) -> str:
-    """Strip $HOME paths and token-looking strings."""
+def redact(text: str, strict: bool = True) -> str:
+    """Strip $HOME paths and token-looking strings.
+
+    ``strict`` is for evidence gitleaks has not scanned: it cuts from 32
+    characters instead of from 41, which also shortens long test names.
+    """
     if not text:
         return text
     text = text.replace(str(HOME), "$HOME")
-    text = SECRET_RE.sub(
-        lambda m: m.group(0)[:6] + "…" if len(m.group(0)) > 40 else m.group(0), text
-    )
-    return text
+    text = SECRET_PREFIX_RE.sub(lambda m: m.group(0)[:6] + "…", text)
+
+    def cut(m: re.Match[str]) -> str:
+        run = m.group(0)
+        if GIT_SHA_RE.fullmatch(run) or (not strict and len(run) <= 40):
+            return run
+        return run[:6] + "…"
+
+    return SECRET_RE.sub(cut, text)
+
+
+def gitleaks_secrets(text: str) -> list[str] | None:
+    """The secrets gitleaks finds in ``text``, longest first.
+
+    None when it is not installed or fails, which is not the same as finding
+    nothing: the caller then redacts strictly.
+    """
+    exe = shutil.which("gitleaks")
+    if exe is None:
+        return None
+    try:
+        proc = subprocess.run(
+            [
+                exe,
+                "stdin",
+                "--no-banner",
+                "--ignore-gitleaks-allow",
+                # A decoded secret is not in the text, so it could not be cut.
+                "--max-decode-depth=0",
+                "--exit-code=0",
+                "--report-format=json",
+                "--report-path=-",
+            ],
+            input=text,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=GITLEAKS_TIMEOUT_S,
+            check=True,
+        )
+        found = {f["Secret"] for f in json.loads(proc.stdout or "[]") or []}
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return None
+    return sorted((x for x in found if x), key=len, reverse=True)
+
+
+def redact_events(events: list[dict]) -> str:
+    """Redact, then truncate, every event's evidence in place.
+
+    One gitleaks run covers all events. Truncation comes last: a token cut at
+    the evidence limit can be too short to recognise. Returns the redactor used.
+    """
+    secrets = gitleaks_secrets("\n\n".join(ev["evidence"] for ev in events))
+    for ev in events:
+        text = ev["evidence"]
+        for secret in secrets or ():
+            text = text.replace(secret, secret[: min(6, len(secret) // 4)] + "…")
+        ev["evidence"] = redact(text, strict=secrets is None)[:EVIDENCE_MAX_CHARS]
+    return "patterns" if secrets is None else "gitleaks"
 
 
 def first_text(content) -> str:
@@ -701,6 +784,7 @@ def lookup_tool_name(rec: dict, index: dict[str, str]) -> str:
 
 
 def extract_frictions(path: Path) -> Iterator[dict]:
+    """Friction events of one transcript, with raw evidence: see redact_events."""
     session = path.stem
     tool_index = build_tool_index(path)
     last_user_prompt = ""
@@ -720,7 +804,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                 "kind": kind,
                 "tool": "-",
                 "signature": signature,
-                "evidence": redact(evidence[:EVIDENCE_MAX_CHARS]),
+                "evidence": evidence,
             }
             continue
 
@@ -736,7 +820,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                     "kind": "user_interrupt",
                     "tool": "-",
                     "signature": "interrupt:user",
-                    "evidence": redact(text[:EVIDENCE_MAX_CHARS]),
+                    "evidence": text,
                 }
                 continue
             # Tool results embedded in user messages carry is_error
@@ -754,7 +838,8 @@ def extract_frictions(path: Path) -> Iterator[dict]:
             )
             if is_error:
                 tool = lookup_tool_name(rec, tool_index)
-                body = text or json.dumps(tur)[:EVIDENCE_MAX_CHARS]
+                raw = text or json.dumps(tur)
+                body = text or raw[:EVIDENCE_MAX_CHARS]
                 if CLASSIFIER_DENIAL_RE.match(body):
                     kind = "classifier_denial"
                 elif HOOK_BLOCK_RE.search(body):
@@ -775,7 +860,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                     "kind": kind,
                     "tool": tool,
                     "signature": canonical_signature(kind, tool, body),
-                    "evidence": redact(body[:EVIDENCE_MAX_CHARS]),
+                    "evidence": raw,
                 }
                 # Only stamped hook blocks gain the two keys, so every other
                 # event stays byte-identical to the pre-#3220 parser's output.
@@ -803,7 +888,7 @@ def extract_frictions(path: Path) -> Iterator[dict]:
                                 "signature": canonical_signature(
                                     kind, "ExitPlanMode", plan
                                 ),
-                                "evidence": redact(str(plan)[:EVIDENCE_MAX_CHARS]),
+                                "evidence": str(plan),
                             }
 
 
@@ -871,19 +956,21 @@ def main() -> int:
     out = sys.stdout if args.out == "-" else open(args.out, "w", encoding="utf-8")
 
     total_files = 0
-    total_events = 0
+    events: list[dict] = []
     try:
         for path in iter_transcripts(roots, since):
             total_files += 1
-            for ev in extract_frictions(path):
-                out.write(json.dumps(ev, ensure_ascii=False) + "\n")
-                total_events += 1
+            events.extend(extract_frictions(path))
+        redactor = redact_events(events)
+        for ev in events:
+            out.write(json.dumps(ev, ensure_ascii=False) + "\n")
     finally:
         if out is not sys.stdout:
             out.close()
 
     sys.stderr.write(
-        f"parsed {total_files} transcript(s), emitted {total_events} friction event(s)\n"
+        f"parsed {total_files} transcript(s), emitted {len(events)} friction event(s), "
+        f"redacted with {redactor}\n"
     )
     return 0
 

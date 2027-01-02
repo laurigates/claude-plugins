@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 PARSER = HERE.parent / "friction_parse.py"
 FIXTURES = HERE / "fixtures"
 REPO_ROOT = HERE.parents[3]
+
 HOOK_SCRIPT = REPO_ROOT / "plugins" / "hooks-plugin" / "hooks" / "bash-antipatterns.sh"
 
 
@@ -1360,7 +1362,7 @@ def test_list_prefixes_flags_prefixes_without_a_dedicated_branch():
 
 def test_dual_parser_stop_feedback_is_purely_additive():
     """The issue's identical-input criterion: old and new parser over the SAME
-    fixtures. Every event the baseline emits must survive byte-for-byte, and
+    fixtures. Every event the baseline emits must survive unaltered, and
     the only new events may be the meta hook-record kinds.
 
     `meta_prompt_pollution` is excluded by design: it pins the one intended
@@ -1404,14 +1406,20 @@ def test_dual_parser_stop_feedback_is_purely_additive():
             # Build stamps (#3220) are additive keys on hook blocks; drop them
             # from both sides so the comparison stays about kind/signature/
             # evidence, whichever side of that merge the baseline is on.
-            old = [
-                {k: v for k, v in e.items() if k not in BUILD_STAMP_KEYS}
-                for e in _run_parser_at(baseline, d)
-            ]
-            new = [
-                {k: v for k, v in e.items() if k not in BUILD_STAMP_KEYS}
-                for e in run_parser(d)
-            ]
+            # Evidence is compared redacted, and by its first half: a stricter
+            # redaction shortens the text, so the two sides end at other places.
+            def comparable(events: list[dict]) -> list[dict]:
+                return [
+                    {
+                        k: _parser_module().redact(v)[:600] if k == "evidence" else v
+                        for k, v in e.items()
+                        if k not in BUILD_STAMP_KEYS
+                    }
+                    for e in events
+                ]
+
+            old = comparable(_run_parser_at(baseline, d))
+            new = comparable(run_parser(d))
             remaining = [json.dumps(e, sort_keys=True) for e in new]
             for ev in old:
                 key = json.dumps(ev, sort_keys=True)
@@ -1453,6 +1461,135 @@ def test_dual_parser_stop_feedback_is_purely_additive():
         assert len(extras) == 15, (
             f"expected 12 + 3 meta hook events to be new, saw {len(extras)}"
         )
+
+
+# Synthetic secrets, assembled at run time so that no scanner sees a literal.
+GH_TOKEN_40 = "ghp" + "_" + "a1B2" * 9
+GIT_SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_redact_cuts_tokens_and_keeps_git_shas():
+    """#4284: runs of 32 to 40 characters, a classic GitHub token among them,
+    used to come back unchanged."""
+    redact = _parser_module().redact
+    assert len(GH_TOKEN_40) == 40 and len(GIT_SHA) == 40
+    for secret in (
+        GH_TOKEN_40,
+        "AKIA" + "Q7" * 8,  # 20 characters: only the prefix gives it away
+        "sk-" + "ant-" + "x9" * 10,
+        "github" + "_pat_" + "Z8" * 11,
+        "AIza" + "Sy4" * 7,
+        "k3Yz" * 8,  # 32 characters, no known prefix
+        "K3YZ" * 10,  # 40 characters, not hex
+    ):
+        for text in (f"token={secret} end", f'"{secret}"', f"x_{secret}"):
+            out = redact(text)
+            assert secret not in out and secret[8:] not in out, out
+            assert "…" in out, out
+    for kept in (
+        f"commit {GIT_SHA} on main",
+        "sk-learn and hf_hub are names",
+        "task-runner-with-a-plain-name",
+    ):
+        assert redact(kept) == kept, redact(kept)
+    once = redact(f"{GH_TOKEN_40} {GIT_SHA}")
+    assert redact(once) == once
+
+
+def _with_gitleaks(script: str | None, evidence: str) -> tuple[str, str]:
+    """redact_events() with PATH holding only ``script`` as gitleaks (None: no
+    gitleaks). Returns (redacted evidence, redactor)."""
+    mod = _parser_module()
+    events = [{"evidence": evidence}]
+    old = os.environ["PATH"]
+    with tempfile.TemporaryDirectory() as tmp:
+        if script is not None:
+            exe = Path(tmp) / "gitleaks"
+            exe.write_text(f"#!{sys.executable}\n{script}", encoding="utf-8")
+            exe.chmod(0o755)
+        os.environ["PATH"] = tmp
+        try:
+            used = mod.redact_events(events)
+        finally:
+            os.environ["PATH"] = old
+    return events[0]["evidence"], used
+
+
+LONG_NAME = "test_evidence_budget_reaches_hook_tail"  # 38 characters
+
+
+def test_gitleaks_findings_are_cut_and_names_stay_readable():
+    """A secret only gitleaks recognises goes; a 38-character name stays."""
+    assert 32 <= len(LONG_NAME) <= 40
+    report = (
+        "import json, sys\nsys.stdin.read()\n"
+        "print(json.dumps([{'Secret': 'hunter2-hunter2'}]))\n"
+    )
+    out, used = _with_gitleaks(
+        report, f"password=hunter2-hunter2 in {LONG_NAME} with {GH_TOKEN_40}"
+    )
+    assert used == "gitleaks"
+    assert "hunter2" not in out and GH_TOKEN_40[6:] not in out, out
+    assert LONG_NAME in out, out
+    out, _ = _with_gitleaks("print('[]')\n", "q7" * 25)
+    assert out == "q7q7q7…", out
+
+
+def test_missing_or_failing_gitleaks_redacts_strictly():
+    for script in (None, "raise SystemExit(2)\n", "print('not json')\n"):
+        out, used = _with_gitleaks(script, f"{LONG_NAME} {GIT_SHA}")
+        assert used == "patterns", script
+        assert LONG_NAME not in out and GIT_SHA in out, out
+
+
+def test_installed_gitleaks_accepts_the_flags():
+    """The stubs above accept any flag; the real binary does not."""
+    mod = _parser_module()
+    if shutil.which("gitleaks") is None:
+        print("  SKIP: gitleaks is not installed")
+        return
+    token = "ghp" + "_" + "Zx9Kq2Lw7R" + "t4Vb8Nm3Hs" + "6Jd1Fg5Pc0YaUeIo"
+    assert mod.gitleaks_secrets(f"see {token} end") == [token]
+    assert mod.gitleaks_secrets(f"see {LONG_NAME} end") == []
+
+
+def test_token_at_the_evidence_limit_is_redacted():
+    """Truncating first left the head of the token, too short to recognise."""
+    for visible in (12, 20, 36):
+        pad = "x " * ((1200 - visible) // 2)
+        rows = [
+            {
+                "type": "user",
+                "timestamp": "2026-12-31T00:00:00Z",
+                "message": {"role": "user", "content": []},
+                "toolUseResult": {"is_error": True, "content": pad + GH_TOKEN_40},
+            },
+            {
+                "type": "user",
+                "timestamp": "2026-12-31T00:00:01Z",
+                "message": {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "t1",
+                            "is_error": True,
+                            "content": pad + GH_TOKEN_40,
+                        }
+                    ],
+                },
+                "toolUseResult": "Error",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "t.jsonl").write_text(
+                "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8"
+            )
+            events = run_parser(Path(tmp))
+        assert len(events) == 2, events
+        for ev in events:
+            assert GH_TOKEN_40[:8] not in ev["evidence"], ev["evidence"][-60:]
+            assert len(ev["evidence"]) <= 1200
 
 
 def main() -> int:
