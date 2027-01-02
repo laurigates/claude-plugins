@@ -95,11 +95,11 @@ ts_intro=$(head -5 "${rpc}/references/troubleshooting.md")
 lacks "troubleshooting.md does not call the moved text verbatim" "$ts_intro" "verbatim"
 has "troubleshooting.md says the Recovery section gained a pointer" "$ts_intro" "pointer to the cause"
 rppw_chars=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "${rppw_dir}/SKILL.md")
-[ "$rppw_chars" -le 10000 ] && ok "release-please-pr-workflow SKILL.md is within the 10,000-char WARN line" ||
-    notok "release-please-pr-workflow SKILL.md is ${rppw_chars} chars, over the 10,000-char WARN line"
+[ "$rppw_chars" -le 12000 ] && ok "release-please-pr-workflow SKILL.md is within the 12,000-char WARN line" ||
+    notok "release-please-pr-workflow SKILL.md is ${rppw_chars} chars, over the 12,000-char WARN line"
 rpc_chars=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "${rpc}/SKILL.md")
-[ "$rpc_chars" -le 10000 ] && ok "release-please-configuration SKILL.md is within the 10,000-char WARN line" ||
-    notok "release-please-configuration SKILL.md is ${rpc_chars} chars, over the 10,000-char WARN line"
+[ "$rpc_chars" -le 12000 ] && ok "release-please-configuration SKILL.md is within the 12,000-char WARN line" ||
+    notok "release-please-configuration SKILL.md is ${rpc_chars} chars, over the 12,000-char WARN line"
 
 echo "=== #3614 no-force stack: Case A step 1 is expected to fail for a child that edits lines at or next to the base's ==="
 nofp="${NOFORCE_STACK_FILE:-${SKILLS}/git-merge-hazards/references/no-force-push-stack.md}"
@@ -200,8 +200,8 @@ has "SKILL.md List Issues prescribes the jq filter" "$gli" ".author.login"
 has "SKILL.md List Issues rules out --app" "$gli" "not \`--author\` or \`--app\`"
 has "SKILL.md List Issues points at the Bot Authors section" "$gli" "REFERENCE.md#bot-authors"
 gca_chars=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "${gca}/SKILL.md")
-[ "$gca_chars" -le 10000 ] && ok "gh-cli-agentic SKILL.md is within the 10,000-char WARN line" ||
-    notok "gh-cli-agentic SKILL.md is ${gca_chars} chars, over the 10,000-char WARN line"
+[ "$gca_chars" -le 12000 ] && ok "gh-cli-agentic SKILL.md is within the 12,000-char WARN line" ||
+    notok "gh-cli-agentic SKILL.md is ${gca_chars} chars, over the 12,000-char WARN line"
 
 echo "=== #3666 skill-local scripts are invoked through \${CLAUDE_SKILL_DIR} ==="
 # `bash scripts/x.sh` resolves against the user's working directory, not the

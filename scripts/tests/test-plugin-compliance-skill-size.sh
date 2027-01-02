@@ -20,8 +20,8 @@ set -uo pipefail
 # "skill-line-count-validity" row in docs/regression-ledger.md.
 #
 # Thresholds under test:
-#   ≤ 10000 chars        → OK   (silent — no size line)
-#   10001 – 26000 chars  → WARN (recommendation, "⚠️ ... >10000")
+#   ≤ 12000 chars        → OK   (silent — no size line)
+#   12001 – 26000 chars  → WARN (recommendation, "⚠️ ... >12000")
 #   > 26000 chars        → ERROR ("❌ ... >26000 ceiling")
 #
 # check_skill_size() resolves "${plugin}/skills", and the script cd's to the
@@ -95,7 +95,7 @@ make_skill() {
   head -c "$2" /dev/zero | tr '\0' 'a' >> "$dir/SKILL.md"
 }
 make_skill ok 5000        # ~5k chars  → OK   (no size line)
-make_skill warnish 15000  # ~15k chars → WARN (>10000)
+make_skill warnish 15000  # ~15k chars → WARN (>12000)
 make_skill toobig 30000   # ~30k chars → ERROR (>26000), genuinely over in CHARACTERS
 
 # The #2135 straddle fixture: ASCII filler plus U+2014 EM DASH (3 bytes in
@@ -138,9 +138,9 @@ out="$(bash "$CHECK" "$tmp/plugins/sizetest-plugin" 2>&1 || true)"
 echo "test-plugin-compliance-skill-size:"
 assert_matches "ERROR fires above 26000 chars (toobig)" "$out" \
   'toobig: SKILL.md is [0-9]+ chars \(~[0-9]+ tokens, >26000 ceiling\)'
-assert_matches "WARN fires in 10001-26000 band (warnish)" "$out" \
-  'warnish: SKILL.md is [0-9]+ chars \(~[0-9]+ tokens, >10000\)'
-assert_absent  "OK skill below 10000 chars emits no size line (ok)" "$out" "ok: SKILL.md is"
+assert_matches "WARN fires in 12001-26000 band (warnish)" "$out" \
+  'warnish: SKILL.md is [0-9]+ chars \(~[0-9]+ tokens, >12000\)'
+assert_absent  "OK skill below 12000 chars emits no size line (ok)" "$out" "ok: SKILL.md is"
 # The gate must measure chars, not lines: the fixtures are single-line bodies
 # (one long 'aaa...' run) yet still trip the WARN/ERROR thresholds — impossible
 # under a line-count gate.
@@ -168,9 +168,9 @@ assert_absent "size line does not report the BYTE count (#2135)" "$out" \
 assert_absent "a marker naming its pinning check silences the WARN (marked)" "$out" \
   "marked: SKILL.md is"
 assert_matches "an empty marker does not silence the WARN (emptymark)" "$out" \
-  'emptymark: SKILL.md is [0-9]+ chars \(~[0-9]+ tokens, >10000\)'
+  'emptymark: SKILL.md is [0-9]+ chars \(~[0-9]+ tokens, >12000\)'
 assert_matches "a whitespace-only marker does not silence the WARN (blankmark)" "$out" \
-  'blankmark: SKILL.md is [0-9]+ chars \(~[0-9]+ tokens, >10000\)'
+  'blankmark: SKILL.md is [0-9]+ chars \(~[0-9]+ tokens, >12000\)'
 assert_contains "the WARN names the invalid marker (emptymark)" "$out" \
   "emptymark: SKILL.md is"
 assert_matches "...and says the marker names no check" "$out" \

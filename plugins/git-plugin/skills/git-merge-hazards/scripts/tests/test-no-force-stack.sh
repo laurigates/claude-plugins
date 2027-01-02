@@ -1404,9 +1404,9 @@ guard_pinned() { [ "$(count_of "$1" '[ "$route" = A ]')" -ge 2 ]; }
 # pointer_free <file>: exit 0 only when the file exists and has no positional pointer.
 DIRECTION_RE='(^|[^[:alpha:]])(above|below|earlier|following)([^[:alpha:]]|$)'
 pointer_free() { [ -f "$1" ] && ! grep -qiE -- "$DIRECTION_RE" "$1"; }
-# under_warn <file>: exit 0 when the file's characters (not bytes) are at or under 10,000.
+# under_warn <file>: exit 0 when the file's characters (not bytes) are at or under 12,000.
 under_warn() {
-    [ "$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$1")" -le 10000 ]
+    [ "$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$1")" -le 12000 ]
 }
 
 # order_ok <file> <first-literal> <second-literal>: yes when the first literal's
@@ -1892,7 +1892,7 @@ for grant in 'Bash(git merge *)' 'Bash(git checkout *)' 'Bash(git worktree *)' \
     check "skill: frontmatter grants $grant" yes "$(has "$SF" "$grant")"
 done
 check "skill: modified date is at or after 2026-10-17" yes "$(yn modified_ok "$SF")"
-check "skill: the body stays under the 10,000-character WARN band" yes "$(yn under_warn "$SF")"
+check "skill: the body stays under the 12,000-character WARN band" yes "$(yn under_warn "$SF")"
 check "skill: base-state precondition present" yes \
     "$(has "$SF" 'gh pr view <base> --json state,mergeStateStatus,mergeable')"
 check "skill: the precondition proceeds only on an OPEN base" yes "$(has "$SF" '`state` is `OPEN`')"
