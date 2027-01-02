@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.35.0](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.34.3...testing-plugin-v3.35.0) (2027-01-02)
+
+
+### Features
+
+* **testing-plugin:** split the new-test check out of mutation-testing ([b1c10b9](https://github.com/laurigates/claude-plugins/commit/b1c10b939ed9b4044d862e35e554a61a15de63ba)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
+
+### Documentation
+
+* **testing-plugin:** shorten measurement-controls ([51d2877](https://github.com/laurigates/claude-plugins/commit/51d287720a085d205d511aada2e7639cffe8e5d0)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [3.34.3](https://github.com/laurigates/claude-plugins/compare/testing-plugin-v3.34.2...testing-plugin-v3.34.3) (2026-12-31)
 
 

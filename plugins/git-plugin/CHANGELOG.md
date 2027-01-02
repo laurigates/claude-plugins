@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.2](https://github.com/laurigates/claude-plugins/compare/git-plugin-v4.1.1...git-plugin-v4.1.2) (2027-01-02)
+
+
+### Documentation
+
+* **git-plugin:** shorten upstream-pr-contribution ([0240867](https://github.com/laurigates/claude-plugins/commit/024086723561d5d9a711df69115c90cf1ad5c321)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [4.1.1](https://github.com/laurigates/claude-plugins/compare/git-plugin-v4.1.0...git-plugin-v4.1.1) (2027-01-01)
 
 

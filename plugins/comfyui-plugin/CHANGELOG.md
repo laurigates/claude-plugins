@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v2.0.0...comfyui-plugin-v2.0.1) (2027-01-02)
+
+
+### Documentation
+
+* **comfyui-plugin:** shorten comfyui-node-scaffold ([bdfc58b](https://github.com/laurigates/claude-plugins/commit/bdfc58b0c6d5250691b8b9bee6112b246469576f)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [2.0.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.19.0...comfyui-plugin-v2.0.0) (2027-01-02)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.2](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.27.1...session-plugin-v1.27.2) (2027-01-02)
+
+
+### Documentation
+
+* **session-plugin:** shorten session-distill ([e1cb462](https://github.com/laurigates/claude-plugins/commit/e1cb462d75eb4d595a6b80c71905aa6a6e3b8178)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [1.27.1](https://github.com/laurigates/claude-plugins/compare/session-plugin-v1.27.0...session-plugin-v1.27.1) (2027-01-01)
 
 

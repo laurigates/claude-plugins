@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/laurigates/claude-plugins/compare/macos-plugin-v2.2.0...macos-plugin-v2.2.1) (2027-01-02)
+
+
+### Documentation
+
+* **macos-plugin:** shorten two long skills ([577e5e0](https://github.com/laurigates/claude-plugins/commit/577e5e075cfa1f24f76e6974962d222addb635b0)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [2.2.0](https://github.com/laurigates/claude-plugins/compare/macos-plugin-v2.1.1...macos-plugin-v2.2.0) (2026-12-23)
 
 

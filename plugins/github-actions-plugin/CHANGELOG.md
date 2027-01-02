@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.0.0](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.1.2...github-actions-plugin-v3.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **github-actions-plugin:** the skill github-actions-auth-security is gone. Use github-actions-claude-auth or github-actions-hardening.
+
+### Features
+
+* **github-actions-plugin:** split auth and hardening into two skills ([f087a5b](https://github.com/laurigates/claude-plugins/commit/f087a5b63d568cfdae26a3ff8f673716bf6de552)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
+
+### Documentation
+
+* **github-actions-plugin:** shorten three long skills ([7abf766](https://github.com/laurigates/claude-plugins/commit/7abf76648c6e3043a87c9d615bd9e1a5a03aabfd)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+* shorten two skill descriptions to 200 characters ([52666c7](https://github.com/laurigates/claude-plugins/commit/52666c716619405dc65add2ade679f799337cfa0)), refs [#3992](https://github.com/laurigates/claude-plugins/issues/3992)
+
 ## [2.1.2](https://github.com/laurigates/claude-plugins/compare/github-actions-plugin-v2.1.1...github-actions-plugin-v2.1.2) (2026-12-31)
 
 
