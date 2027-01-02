@@ -528,7 +528,10 @@ dropped and a leading `#` allowed. Denied as unverifiable: no `--repo` or
 `--repo`, an unquoted expansion or glob in any word (the script path included,
 `$S/merge-chain.sh` for example, apart from the `$HOME` expansion in this paragraph), an
 argument the script does not accept (`--repo=x` included), xargs, and a script
-path that is a variable or glob given a `--prs` list. Each such refusal names
+path that is a variable or glob given a `--prs` list, as is another script with
+an unquoted variable next to that list (`bash wrapper.sh $R --prs 5`).
+`cleanup-merged.sh`, which takes a `--prs` list and merges nothing, is let
+through by file name (#4281). Each such refusal names
 the accepted form: the path spelled as an absolute path, `~/…`, `$HOME/…` or
 `"${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh"` (the installed copy is
 `~/.claude/plugins/cache/<marketplace>/git-plugin/<version>/skills/git-merge-hazards/scripts/merge-chain.sh`)

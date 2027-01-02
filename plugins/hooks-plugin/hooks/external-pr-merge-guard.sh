@@ -77,6 +77,8 @@
 #     command substitution in --prs/--repo, an unquoted expansion or glob in
 #     any word (the script path included), an argument the script does not
 #     accept, and a script path that is a variable or glob given a --prs list.
+#     `cleanup-merged.sh` takes the same list and merges nothing, so `bash
+#     <path>/cleanup-merged.sh --root $R --prs 1,2` passes (issue #4281).
 #     `-h`/`--help` merges nothing and is allowed. Cost: one `gh pr view` per
 #     listed PR (plus the one cached `gh api user`), sequential, within the
 #     hook's 20 s timeout — a timeout blocks (onFailure), so a very long list
@@ -609,6 +611,12 @@ case "$TOOL_NAME" in
         for (j = i0 + 1; j <= nt; j++) { if (is_chain(TO[j])) return 1; scan(TO[j]); if (SV ~ /--prs/) return 1 }
         return 0
       }
+      # is_cleanup(t): the word t names cleanup-merged.sh, which takes the same
+      # --prs list as merge-chain.sh and merges nothing (issue #4281). Matched by
+      # file name only: a copy or a wrapper under another name may merge. An
+      # unquoted variable in the path could split into another script, so only
+      # $HOME, which home_word resolves, may stand there unquoted.
+      function is_cleanup(t) { scan(home_word(t)); return (!SUDYN && !SGLOB && SV ~ /(^|\/)cleanup-merged[.]sh$/) }
       # chain_parse(): read CAO/CAM[1..CN] as the script does. Returns 1 with
       # CREPO and CPR[1..CNP] set, or 0 with CERR (help = no merge at all).
       function chain_parse(   k, f, prs, np, e, P, hr, hp) {
@@ -1472,8 +1480,10 @@ case "$TOOL_NAME" in
                 for (j = i + 1; j <= nt; j++) { scan(TO[j]); if (SCOMMENT) break; if (is_chain(TO[j])) { ci = j; break } }
                 # `bash "$P" --prs …` / `bash ./m?rge-chain.sh --prs …`: the
                 # script is not known, and it is given a PR list.
-                if (!ci && has_prs(i, nt)) {
-                  for (j = i + 1; j <= nt; j++) { scan(TO[j]); if (SDYN || SGLOB) { emit_chain_fail("cmdword", TO[j], ""); ci = -1; break } }
+                # cleanup-merged.sh takes such a list and merges nothing.
+                for (k = i + 1; k < nt && TO[k] ~ /^-[eux]+$/; k++) ;
+                if (!ci && has_prs(i, nt) && !(k <= nt && is_cleanup(TO[k]))) {
+                  for (j = i + 1; j <= nt; j++) { scan(TO[j]); if (SDYN || SGLOB) { emit_chain_fail(j == k ? "cmdword" : "argword", TO[j], ""); ci = -1; break } }
                 }
               }
             }
@@ -1493,7 +1503,7 @@ case "$TOOL_NAME" in
                 if ((prevc == SQ || prevc == DQ) && substr(buf, b + 1, 1) == prevc \
                     && runner_prefix(substr(m, st[s - 1], a - 1 - st[s - 1]), substr(buf, st[s - 1], a - 1 - st[s - 1]))) {
                   split_words(substr(buf, b + 2))
-                  for (j = 1; j <= CN; j++) { scan(CAO[j]); if (SV ~ /--prs/) cmdprs = 1 }
+                  if (!is_cleanup(prevc TO[i] prevc)) for (j = 1; j <= CN; j++) { scan(CAO[j]); if (SV ~ /--prs/) cmdprs = 1 }
                 }
                 scan(TO[i])
               }
@@ -1880,6 +1890,7 @@ check_record() {
       concat)     why="quoted text in the command is joined with more words: an argument after the unquoted script path is quoted under a shell invoker (bash, sh, zsh, source), for example --review-ts \"\$(date -u …)\" with its command substitution, or nested command text (bash -c '…', eval '…') is followed by more words, so this hook cannot be sure how the shell splits it"
                   retry_chain="Retry with the script path in double quotes, which keeps a quoted argument a single word: bash \"<path>\" --repo OWNER/REPO --prs 219,220 --review-ts \"\$(date -u +%Y-%m-%dT%H:%M:%SZ)\" — or pass every argument as an unquoted literal (--review-ts 2026-12-13T07:54:00Z), or run the script directly rather than as nested command text" ;;
       cmdword)    why="the script path '${detail}' is a shell variable, substitution or glob, so this hook cannot tell whether it is merge-chain.sh" ;;
+      argword)    why="its argument '${detail}' is a shell variable, substitution or glob given next to a PR list, so this hook cannot tell whether the script hands it on as merge-chain.sh" ;;
       varpath)    why="the script path ${detail} is built from a shell variable or substitution, so this hook cannot tell which file runs; only \$HOME and the exact plugin paths \"\${CLAUDE_SKILL_DIR}/scripts/merge-chain.sh\" and \"\${CLAUDE_PLUGIN_ROOT}/skills/git-merge-hazards/scripts/merge-chain.sh\" are resolved" ;;
       novalue)    why="${detail} has no value" ;;
       unknown)    why="'${detail}' is not an argument this hook can read (it accepts only separate words: --repo OWNER/REPO --prs N,M --review-ts T [--method M] [--timeout S] [--fetch-dir P] [--rerun-refused N] [--advisory-check NAME] [--include-bot-deps] [--no-update-branch])" ;;
