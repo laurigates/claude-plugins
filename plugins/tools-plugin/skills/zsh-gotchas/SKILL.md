@@ -1,6 +1,6 @@
 ---
 name: zsh-gotchas
-description: "Zsh expansions that rewrite a command: $VAR:word, leading =, no word splitting, `path` tied to PATH, bare `local`, extendedglob ^. Use when a zsh command gives a wrong result, dumps variables or a tool seems missing."
+description: "Zsh expansions that rewrite a command: $VAR:word, leading =, no word splitting, `path` tied to PATH, bare `local`, extendedglob ^. Use when a zsh command gives a wrong result or a tool seems missing."
 allowed-tools: Read
 created: 2026-09-21
 modified: 2027-01-02
