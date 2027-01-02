@@ -14,13 +14,13 @@
 #   4. renovate.json emitted; NO dependabot.yml and NO renovate.yml anywhere
 #   5. justfile carries a `just assets` recipe (svg -> png rasterize)
 #   6. README '## What it does' is no longer a bare TODO stub
-#   7. the finishing-pass audit prints (icon/banner emitted + screenshot follow-up)
+#   7. the finishing-pass audit grades a fresh pack (artwork + screenshot follow-up)
 #
 # A printed audit is not a gate, though: comfyui-touch-manager published with
 # `Icon = ""` for weeks and comfyui-output-swap deferred `just assets` for 31
 # hours AFTER its audit flagged it, both caught only by a human. So this test
 # also covers the two gates that replaced the note:
-#   9.  `--verify <pack>` re-runs the audit against an existing pack and emits
+#   9.  `verify-pack.py <pack>` runs the audit against an existing pack and emits
 #       STATUS=ERROR / exit 1 while the PNGs are missing...
 #   10. ...and STATUS=OK / exit 0 once finished (the gate is achievable, not
 #       aspirational — without this, an always-ERROR gate would pass test 9)
@@ -30,7 +30,7 @@
 #       asserting the test's TEXT is emitted is a syntactic gate on a semantic
 #       property, which is exactly how the #1417 fix shipped broken.
 #   12. the two gates AGREE. The first cut shipped a pack test asserting only
-#       "at least one asset declared" while --verify graded an undeclared key
+#       "at least one asset declared" while the audit graded an undeclared key
 #       ERROR, so a pack with Icon and no Banner was "ready" per CI and
 #       "broken" per the audit (comfyui-image-browser sat in that gap).
 #   13. the emitted hygiene test's docstring does not claim the registry
@@ -41,9 +41,8 @@
 # generator-level half of defects that had only ever been fixed on deployed
 # packs (~/.claude/rules/scaffold-fix-backport.md):
 #   14. the @laurigates/comfy-modal-kit pin. It sat at `^0.2.0` while the kit
-#       published 0.10.0, and it is NOT Renovate-managed (a .py generator is
-#       outside every customManager here, #2222), so nothing flagged the rot.
-#   15. the banner tagline fits the canvas. Interpolating the full --desc at
+#       published 0.10.0, and nothing flagged the rot.
+#   15. the banner tagline fits the canvas. Interpolating the full description at
 #       font-size 44 ran off a 1344px banner, invisible until someone
 #       rasterized the PNG. Fixed earlier but never pinned.
 #   16. release-please keeps uv.lock's self-version in step (#2187), including
@@ -53,14 +52,13 @@
 # Block 18 pins the fleet back-ports from issue #2494 (fleet-policy.toml
 # `shared` rows where the fleet leads): release-please.yml on ubuntu-slim +
 # release-please-action@v5, clear-autorelease-labels.yml as the thin caller of
-# the published reusable workflow (scaffold.py --workflows-repo, whose override
+# the published reusable workflow (the workflows_repo placeholder, whose override
 # 18b also checks), and — the direction the fleet does NOT
 # lead — .gitattributes keeping bun.lock rather than the stale package-lock.json
 # line a plurality of packs still carries.
 #
-# Requires python3 and git; SKIPs cleanly when python3 is unavailable. Block 16's
-# semantic half additionally needs `uv` and SKIPs without it; block 14's
-# freshness NOTE is advisory and suppressed by SCAFFOLD_OFFLINE=1.
+# Requires python3, cargo-generate and git; SKIPs cleanly without them. Block
+# 16's semantic half additionally needs `uv` and SKIPs without it.
 
 set -uo pipefail
 
@@ -71,7 +69,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR \
     GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
+# shellcheck source=lib-generate.sh
+source "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -84,22 +83,16 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
-if [ ! -f "$SCAFFOLD" ]; then
-    echo "FAIL: scaffold.py not found at $SCAFFOLD" >&2
-    exit 1
-fi
+require_generator
 
 WORK="$(mktemp -d)"
 [ -n "$WORK" ] || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 
-AUDIT="$(python3 "$SCAFFOLD" --name comfyui-fp-demo --display "Finishing Pass" \
-    --desc "A demo pack." --variant frontend --widgets seed --dir "$WORK" 2>&1)"
+generate "$WORK" comfyui-fp-demo frontend "display_name=Finishing Pass" \
+    "description=A demo pack." "widgets=seed" >/dev/null 2>&1
 PACK="$WORK/comfyui-fp-demo"
+AUDIT="$(python3 "$VERIFY_PACK" "$PACK" 2>&1)"
 
 # 1. icon.svg + banner.svg emitted, valid XML.
 for asset in icon.svg banner.svg; do
@@ -183,22 +176,16 @@ else
     check "README 'What it does' is not a bare TODO stub" "improved" "improved"
 fi
 
-# 7. The finishing-pass audit prints — and grades. A flat `[ ]` list made a
+# 7. The finishing-pass audit grades a fresh pack. A flat `[ ]` list made a
 #    publish-blocking gap look identical to a deferrable one, which is how
 #    "tracked, not blocking" became a defensible read of a missing icon.
-check "finishing-pass audit prints the checklist" "yes" \
-    "$(grep -q 'Finishing pass' <<<"$AUDIT" && echo yes || echo no)"
 check "audit grades the missing PNGs as ERROR" "yes" \
     "$(grep -q 'ERROR' <<<"$AUDIT" && echo yes || echo no)"
 check "audit grades the screenshot follow-up as WARN" "yes" \
     "$(grep -qi 'screenshot' <<<"$AUDIT" && grep -q 'WARN' <<<"$AUDIT" && echo yes || echo no)"
-# The pointer is what makes the audit re-runnable instead of a one-shot note.
-check "audit points at the re-runnable --verify gate" "yes" \
-    "$(grep -q -- '--verify' <<<"$AUDIT" && echo yes || echo no)"
 
 # 8. Gesture variant also gets the finishing pass (variant-independent).
-python3 "$SCAFFOLD" --name comfyui-fp-gesture --display "FP Gesture" \
-    --desc "y" --variant gesture --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-gesture gesture "display_name=FP Gesture" "description=y" >/dev/null 2>&1
 GPACK="$WORK/comfyui-fp-gesture"
 if [ -f "$GPACK/icon.svg" ] && [ -f "$GPACK/.github/workflows/registry-health.yml" ]; then
     check "gesture variant also gets icon.svg + registry-health.yml" "yes" "yes"
@@ -209,21 +196,20 @@ fi
 # --- The gates that replaced the printed note -------------------------------
 
 GATE="$WORK/comfyui-fp-gate"
-python3 "$SCAFFOLD" --name comfyui-fp-gate --display "FP Gate" \
-    --desc "z" --variant gesture --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-gate gesture "display_name=FP Gate" "description=z" >/dev/null 2>&1
 
-# 9. --verify on an unfinished pack: ERROR + exit 1, naming the missing PNG.
-VERIFY_OUT="$(python3 "$SCAFFOLD" --verify "$GATE" 2>&1)"
+# 9. verify-pack.py on an unfinished pack: ERROR + exit 1, naming the missing PNG.
+VERIFY_OUT="$(python3 "$VERIFY_PACK" "$GATE" 2>&1)"
 VERIFY_RC=$?
-check "--verify exits 1 on an unfinished pack" "1" "$VERIFY_RC"
-check "--verify reports STATUS=ERROR" "yes" \
+check "verify-pack exits 1 on an unfinished pack" "1" "$VERIFY_RC"
+check "verify-pack reports STATUS=ERROR" "yes" \
     "$(grep -qx 'STATUS=ERROR' <<<"$VERIFY_OUT" && echo yes || echo no)"
-check "--verify reports ICON_PNG=missing" "yes" \
+check "verify-pack reports ICON_PNG=missing" "yes" \
     "$(grep -qx 'ICON_PNG=missing' <<<"$VERIFY_OUT" && echo yes || echo no)"
-check "--verify reports PLACEHOLDER_GLYPH=present" "yes" \
+check "verify-pack reports PLACEHOLDER_GLYPH=present" "yes" \
     "$(grep -qx 'PLACEHOLDER_GLYPH=present' <<<"$VERIFY_OUT" && echo yes || echo no)"
 
-# 10. Guard integrity: once finished, --verify must go green. Without this a
+# 10. Guard integrity: once finished, verify-pack.py must go green. Without this a
 #     gate hardwired to ERROR would satisfy test 9 while being useless.
 touch "$GATE/icon.png" "$GATE/banner.png"
 python3 - "$GATE" <<'PY'
@@ -233,10 +219,10 @@ for svg in ("icon.svg", "banner.svg"):
     p = pack / svg
     p.write_text(p.read_text().replace("PLACEHOLDER-GLYPH", "BESPOKE"))
 PY
-VERIFY_OUT="$(python3 "$SCAFFOLD" --verify "$GATE" 2>&1)"
+VERIFY_OUT="$(python3 "$VERIFY_PACK" "$GATE" 2>&1)"
 VERIFY_RC=$?
-check "--verify exits 0 once the ERRORs are cleared" "0" "$VERIFY_RC"
-check "--verify reports ICON_PNG=present" "yes" \
+check "verify-pack exits 0 once the ERRORs are cleared" "0" "$VERIFY_RC"
+check "verify-pack reports ICON_PNG=present" "yes" \
     "$(grep -qx 'ICON_PNG=present' <<<"$VERIFY_OUT" && echo yes || echo no)"
 
 # 11. The emitted pack test must actually fail/pass, not merely exist.
@@ -244,8 +230,7 @@ if ! command -v git >/dev/null 2>&1; then
     echo "SKIP: git unavailable — pack-test execution checks skipped" >&2
 else
     PT="$WORK/comfyui-fp-pytest"
-    python3 "$SCAFFOLD" --name comfyui-fp-pytest --display "FP Pytest" \
-        --desc "w" --variant gesture --dir "$WORK" >/dev/null 2>&1
+    generate "$WORK" comfyui-fp-pytest gesture "display_name=FP Pytest" "description=w" >/dev/null 2>&1
     check "emitted pack ships tests/test_publish_hygiene.py" "yes" \
         "$([ -f "$PT/tests/test_publish_hygiene.py" ] && echo yes || echo no)"
     # 13. No false listing claim in the docstring (#3696).
@@ -308,14 +293,14 @@ PY
     check "pack test FAILS on an untracked icon.png" "1" "$RC"
 
     # 12. The two gates must agree. The first cut of this fix shipped a pack
-    #     test asserting only "at least one asset declared" while --verify
+    #     test asserting only "at least one asset declared" while the audit
     #     graded an undeclared key ERROR — so a pack with `Icon` and no
     #     `Banner` was simultaneously "ready" (CI) and "broken" (audit).
     #     comfyui-image-browser sat in exactly that gap. Both gates now
     #     require BOTH keys, and this block proves they move together.
     DV="$WORK/comfyui-fp-divergence"
-    python3 "$SCAFFOLD" --name comfyui-fp-divergence --display "FP Divergence" \
-        --desc "v" --variant gesture --dir "$WORK" >/dev/null 2>&1
+    generate "$WORK" comfyui-fp-divergence gesture "display_name=FP Divergence" \
+        "description=v" >/dev/null 2>&1
     git -C "$DV" init -b main >/dev/null 2>&1
 
     finish_pack() { # finish_pack <pack> — rasterize + commit both PNGs
@@ -335,8 +320,8 @@ PY
     finish_pack "$DV"
     run_asset_test "$DV" >/dev/null 2>&1
     check "agreement: finished pack PASSES the pack test" "0" "$?"
-    python3 "$SCAFFOLD" --verify "$DV" >/dev/null 2>&1
-    check "agreement: finished pack passes --verify (exit 0)" "0" "$?"
+    python3 "$VERIFY_PACK" "$DV" >/dev/null 2>&1
+    check "agreement: finished pack passes verify-pack (exit 0)" "0" "$?"
 
     # 12b. Drop ONLY the Banner key — every PNG stays present and tracked, so
     #      the sole difference is the undeclared key. Both gates must fail.
@@ -355,8 +340,8 @@ PY
     check "  ...and names the missing Banner key" "yes" \
         "$(grep -q 'Banner is unset' <<<"$OUT" && echo yes || echo no)"
 
-    VERIFY_OUT="$(python3 "$SCAFFOLD" --verify "$DV" 2>&1)"; VERIFY_RC=$?
-    check "undeclared Banner makes --verify exit 1" "1" "$VERIFY_RC"
+    VERIFY_OUT="$(python3 "$VERIFY_PACK" "$DV" 2>&1)"; VERIFY_RC=$?
+    check "undeclared Banner makes verify-pack exit 1" "1" "$VERIFY_RC"
     check "  ...with STATUS=ERROR (the same verdict as the pack test)" "yes" \
         "$(grep -qx 'STATUS=ERROR' <<<"$VERIFY_OUT" && echo yes || echo no)"
     check "  ...reported as BANNER_PNG=undeclared" "yes" \
@@ -372,8 +357,8 @@ fi
 #     but both SVG templates hardcoded orange, so the generator could not emit
 #     the rule it documented. The 2026-07-30 vector-banner restyle then flipped
 #     four info/gallery packs from blue to orange against a blue icon.
-python3 "$SCAFFOLD" --name comfyui-fp-info --display "FP Info" --desc "i" \
-    --variant gesture --subfamily info --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-info gesture "display_name=FP Info" "description=i" \
+    "subfamily=info" >/dev/null 2>&1
 IPACK="$WORK/comfyui-fp-info"
 
 for asset in icon.svg banner.svg; do
@@ -398,31 +383,18 @@ done
 # 14. comfy-modal-kit pin (issue #2186). The template pinned `^0.2.0` — four
 #     minors behind the published kit — so every pack scaffolded in between was
 #     born stale and needed a manual bump before it could use current kit APIs.
-#     The pin is NOT Renovate-managed (it lives in a .py generator; this repo's
-#     customManagers see only skill markdown + install_pkgs.sh), so nothing
-#     flagged the rot. Pin the two mechanical invariants here and print an
-#     advisory freshness NOTE.
-KIT_CONST="$(python3 - "$SCAFFOLD" <<'PY'
-import re, sys
-src = open(sys.argv[1], encoding="utf-8").read()
-m = re.search(r'^MODAL_KIT_VERSION = "([^"]+)"', src, re.M)
-print(m.group(1) if m else "")
-PY
-)"
-check "MODAL_KIT_VERSION constant is readable" "yes" \
-    "$([ -n "$KIT_CONST" ] && echo yes || echo no)"
-# The exact stale value the issue was filed about — a literal regression pin.
-check "modal-kit pin is no longer the stale ^0.2.0" "moved" \
-    "$([ "$KIT_CONST" = "^0.2.0" ] && echo stale || echo moved)"
-# The emitted package.json must carry the constant verbatim, or the constant
-# and the template can drift and the bump above buys nothing.
+#     Renovate bumps the pin in the template's package.json now.
 KIT_EMITTED="$(python3 - "$PACK/package.json" <<'PY'
 import json, sys
 deps = json.load(open(sys.argv[1], encoding="utf-8")).get("dependencies", {})
-print(deps.get("@laurigates/comfy-modal-kit", ""))
+print(deps.get("@laurigates/comfy-modal-kit", "absent"))
 PY
 )"
-check "modal variant emits the modal-kit pin from the constant" "$KIT_CONST" "$KIT_EMITTED"
+check "modal variant pins the modal kit to a caret range" "yes" \
+    "$(grep -qE '^\^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$KIT_EMITTED" && echo yes || echo no)"
+# The stale value the issue was filed about: a literal regression pin.
+check "modal-kit pin is no longer the stale ^0.2.0" "moved" \
+    "$([ "$KIT_EMITTED" = "^0.2.0" ] && echo stale || echo moved)"
 # Guard integrity: the gesture variant has no modal to hook, so it must NOT
 # declare the kit — without this, the assertion above could pass against a
 # template that pins the kit everywhere.
@@ -434,50 +406,14 @@ PY
 )"
 check "gesture variant declares no modal-kit dependency" "absent" "$GESTURE_KIT"
 
-# Advisory only — never a check(). A hard failure here would turn an unrelated
-# PR red the day the kit publishes a minor (the "gate red on arrival" hazard in
-# .claude/rules/generated-fleet-drift.md). Bounded fetch so CI cannot hang.
-if command -v npm >/dev/null 2>&1 && [ -z "${SCAFFOLD_OFFLINE:-}" ]; then
-    KIT_LATEST="$(npm view @laurigates/comfy-modal-kit version \
-        --fetch-timeout=5000 --fetch-retries=0 2>/dev/null | tail -1)"
-    if [ -n "$KIT_LATEST" ]; then
-        python3 - "$KIT_CONST" "$KIT_LATEST" <<'PY'
-import sys
-pin, latest = sys.argv[1], sys.argv[2]
-base = pin.lstrip("^~")
-pin_parts = base.split(".")
-latest_parts = latest.split(".")
-# Caret on a 0.x version is minor-locked: ^0.10.0 == >=0.10.0 <0.11.0.
-covered = (
-    pin_parts[:2] == latest_parts[:2]
-    if pin.startswith("^") and pin_parts[0] == "0"
-    else pin_parts[0] == latest_parts[0]
-)
-if not covered:
-    print(
-        f"NOTE: MODAL_KIT_VERSION={pin} does not cover the published latest "
-        f"({latest}). This pin is not Renovate-managed (#2222) — bump it in "
-        f"scaffold.py so new packs are not born stale (#2186).",
-        file=sys.stderr,
-    )
-PY
-    fi
-fi
-
 # 15. Banner tagline fit (issue #2186). The banner draws its subtitle at
-#     font-size 44 from x=340 on a 1344px canvas; interpolating the full --desc
-#     ran the text off the right edge, invisible until someone rasterized the
+#     font-size 44 from x=340 on a 1344px canvas; interpolating the full
+#     description ran the text off the right edge, invisible until someone rasterized the
 #     PNG and looked at it. Measured on a 1344x576 render: the derived 44-char
 #     tagline ends at x=1210 (133px margin); the same banner carrying the full
-#     166-char --desc reaches x=1343 — clipped at the edge.
-MAX_TAGLINE="$(python3 - "$SCAFFOLD" <<'PY'
-import re, sys
-src = open(sys.argv[1], encoding="utf-8").read()
-m = re.search(r"^MAX_TAGLINE_CHARS = (\d+)", src, re.M)
-print(m.group(1) if m else "")
-PY
-)"
-check "MAX_TAGLINE_CHARS constant is readable" "yes" \
+#     166-char description reaches x=1343 — clipped at the edge.
+MAX_TAGLINE="$(sed -nE 's/^let max_tagline = ([0-9]+);$/\1/p' "$TEMPLATE/hooks/derive-pack.rhai")"
+check "the hook's tagline limit is readable" "yes" \
     "$([ -n "$MAX_TAGLINE" ] && echo yes || echo no)"
 
 read_tagline() { # read_tagline <pack> — the font-size 44 <text> body
@@ -490,28 +426,27 @@ PY
 }
 
 LONG_DESC="Drag one output onto another to take over its downstream links, reroute a connection's source, and keep the graph tidy without rewiring every downstream node by hand."
-python3 "$SCAFFOLD" --name comfyui-fp-longdesc --display "FP LongDesc" \
-    --desc "$LONG_DESC" --variant gesture --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-longdesc gesture "display_name=FP LongDesc" \
+    "description=$LONG_DESC" >/dev/null 2>&1
 LD="$WORK/comfyui-fp-longdesc"
 LD_TAGLINE="$(read_tagline "$LD")"
-check "long --desc yields a tagline within the canvas budget" "yes" \
+check "long description yields a tagline within the canvas budget" "yes" \
     "$([ -n "$LD_TAGLINE" ] && [ "${#LD_TAGLINE}" -le "$MAX_TAGLINE" ] && echo yes || echo no)"
 # The specific defect: the whole description reaching the SVG.
-check "the full --desc never reaches banner.svg" "yes" \
+check "the full description never reaches banner.svg" "yes" \
     "$(grep -qF "$LONG_DESC" "$LD/banner.svg" && echo no || echo yes)"
 
-# Guard integrity: a short --desc must survive VERBATIM. Without this, a
+# Guard integrity: a short description must survive VERBATIM. Without this, a
 # template that emitted an empty (or always-truncated) tagline would satisfy
 # both assertions above while destroying the subtitle.
-python3 "$SCAFFOLD" --name comfyui-fp-shortdesc --display "FP ShortDesc" \
-    --desc "Reroute a connection's source" --variant gesture --dir "$WORK" >/dev/null 2>&1
-check "a short --desc passes through verbatim" "Reroute a connection's source" \
+generate "$WORK" comfyui-fp-shortdesc gesture "display_name=FP ShortDesc" \
+    "description=Reroute a connection's source" >/dev/null 2>&1
+check "a short description passes through verbatim" "Reroute a connection's source" \
     "$(read_tagline "$WORK/comfyui-fp-shortdesc")"
 
 # An author-supplied --tagline is honoured as given, not re-derived.
-python3 "$SCAFFOLD" --name comfyui-fp-tagline --display "FP Tagline" \
-    --desc "$LONG_DESC" --tagline "Move a link's source in one drag" \
-    --variant gesture --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-tagline gesture "display_name=FP Tagline" \
+    "description=$LONG_DESC" "tagline=Move a link's source in one drag" >/dev/null 2>&1
 check "--tagline overrides the derived subtitle" "Move a link's source in one drag" \
     "$(read_tagline "$WORK/comfyui-fp-tagline")"
 
@@ -551,14 +486,13 @@ check "  ...naming this pack" "yes" \
 
 # The audit grades it, so an existing pack that never got the updater is
 # reported rather than silently drifting ("sweeps miss packs").
-VERIFY_OUT="$(python3 "$SCAFFOLD" --verify "$PACK" 2>&1)"
-check "--verify reports RELEASE_PLEASE_UVLOCK=wired on a fresh pack" "yes" \
+VERIFY_OUT="$(python3 "$VERIFY_PACK" "$PACK" 2>&1)"
+check "verify-pack reports RELEASE_PLEASE_UVLOCK=wired on a fresh pack" "yes" \
     "$(grep -qx 'RELEASE_PLEASE_UVLOCK=wired' <<<"$VERIFY_OUT" && echo yes || echo no)"
 # Guard integrity: strip the updater and the grade must move. Without this a
 # finding hardwired to "wired" would satisfy the assertion above.
 UW="$WORK/comfyui-fp-unwired"
-python3 "$SCAFFOLD" --name comfyui-fp-unwired --display "FP Unwired" \
-    --desc "u" --variant gesture --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-unwired gesture "display_name=FP Unwired" "description=u" >/dev/null 2>&1
 python3 - "$UW" <<'PY'
 import json, pathlib, sys
 cfg = pathlib.Path(sys.argv[1]) / "release-please-config.json"
@@ -567,8 +501,8 @@ for pkg in data.get("packages", {}).values():
     pkg.pop("extra-files", None)
 cfg.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
-VERIFY_OUT="$(python3 "$SCAFFOLD" --verify "$UW" 2>&1)"
-check "--verify reports RELEASE_PLEASE_UVLOCK=unwired once stripped" "yes" \
+VERIFY_OUT="$(python3 "$VERIFY_PACK" "$UW" 2>&1)"
+check "verify-pack reports RELEASE_PLEASE_UVLOCK=unwired once stripped" "yes" \
     "$(grep -qx 'RELEASE_PLEASE_UVLOCK=unwired' <<<"$VERIFY_OUT" && echo yes || echo no)"
 
 # Semantic half: the configured selector must actually pick the pack's own
@@ -623,9 +557,8 @@ fi
 #     gesture pack scaffolded from it inherited a defect class the family had
 #     already root-caused and abandoned.
 GS="$WORK/comfyui-fp-gesture-shape"
-python3 "$SCAFFOLD" --name comfyui-fp-gesture-shape --display "FP Gesture Shape" \
-    --desc "Drag a selected node's corner handle to resize it" \
-    --variant gesture --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-gesture-shape gesture "display_name=FP Gesture Shape" \
+    "description=Drag a selected node's corner handle to resize it" >/dev/null 2>&1
 GS_SRC="$GS/src/index.ts"
 GS_TEST="$GS/tests/js/index.test.js"
 
@@ -727,9 +660,8 @@ check "every helper the suite imports is exported by src/index.ts" "" "$GS_MISSI
 #     check-fleet-drift.py raised a BACKPORT signal on each. The template lagged
 #     the packs, so every new pack was generated behind its siblings.
 FB="$WORK/comfyui-fp-fleet-backport"
-python3 "$SCAFFOLD" --name comfyui-fp-fleet-backport --display "FP Fleet Backport" \
-    --desc "Fleet back-port fixture." --variant frontend --widgets seed \
-    --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-fleet-backport frontend "display_name=FP Fleet Backport" \
+    "description=Fleet back-port fixture." "widgets=seed" >/dev/null 2>&1
 FB_RP="$FB/.github/workflows/release-please.yml"
 FB_CA="$FB/.github/workflows/clear-autorelease-labels.yml"
 FB_GA="$FB/.gitattributes"
@@ -769,22 +701,22 @@ check "18b: clear-autorelease forwards label and dry_run" "yes" \
         && grep -qF 'dry_run: ${{ inputs.dry_run }}' "$FB_CA" && echo yes || echo no)"
 
 # 18b-override. The reusable workflow is a published default, not the only
-#      option (#3308, .claude/rules/skill-portability.md): --workflows-repo
+#      option (#3308, .claude/rules/skill-portability.md): workflows_repo
 #      points the caller at another repository, in both the `uses:` line and
 #      the comment that names where the workflow lives.
 FBO="$WORK/comfyui-fp-workflows-repo"
-python3 "$SCAFFOLD" --name comfyui-fp-workflows-repo --display "FP Workflows Repo" \
-    --desc "Workflows-repo override fixture." --variant frontend --widgets seed \
-    --workflows-repo example-org/shared-workflows --dir "$WORK" >/dev/null 2>&1
+generate "$WORK" comfyui-fp-workflows-repo frontend "display_name=FP Workflows Repo" \
+    "description=Workflows-repo override fixture." "widgets=seed" \
+    "workflows_repo=example-org/shared-workflows" >/dev/null 2>&1
 FBO_CA="$FBO/.github/workflows/clear-autorelease-labels.yml"
-check "18b-override: clear-autorelease emitted with --workflows-repo" "yes" \
+check "18b-override: clear-autorelease emitted with workflows_repo set" "yes" \
     "$([ -s "$FBO_CA" ] && echo yes || echo no)"
 check "18b-override: uses: names the overriding repository" "yes" \
     "$(grep -qE '^    uses: example-org/shared-workflows/\.github/workflows/reusable-clear-autorelease-labels\.yml@main$' "$FBO_CA" && echo yes || echo no)"
 check "18b-override: the default repository is gone from the caller" "no" \
     "$(grep -q 'laurigates' "$FBO_CA" && echo yes || echo no)"
 check "18b-override: no unsubstituted placeholder left" "no" \
-    "$(grep -q '@@' "$FBO_CA" && echo yes || echo no)"
+    "$(grep -qE '@@|\{\{ [a-z_]+ \}\}' "$FBO_CA" && echo yes || echo no)"
 
 # 18c. .gitattributes: the direction the fleet does NOT lead. All 13 packs ship
 #      bun.lock and none has package-lock.json, yet 6/13 still carry the

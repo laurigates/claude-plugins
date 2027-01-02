@@ -94,9 +94,6 @@ on:
       - 'plugins/comfyui-plugin/skills/comfy-cli/references/pitfalls.md'
       - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/references/registry-readiness.md'
       - 'plugins/comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
-      # Cases 1-6 extract REGISTRY_HEALTH_YML from scaffold.py, so a change to that
-      # file alone must run them too.
-      - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py'
       # The no-force stacked-merge suite reads the recipe in references/ and the field rule
       # in .claude/rules/. Neither matches an entry above, so a PR editing only the recipe
       # would skip the suite (#2826).
@@ -150,8 +147,6 @@ on:
       - 'plugins/comfyui-plugin/skills/comfy-cli/references/pitfalls.md'
       - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/references/registry-readiness.md'
       - 'plugins/comfyui-plugin/skills/comfy-registry-lifecycle/SKILL.md'
-      # Mirrors the pull_request list above (cases 1-6 read scaffold.py).
-      - 'plugins/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py'
       - 'plugins/git-plugin/skills/git-merge-hazards/**'
       - '.claude/rules/gh-json-fields.md'
       - 'plugins/testing-plugin/skills/test-tripwire/SKILL.md'
@@ -259,17 +254,17 @@ jobs:
         uses: astral-sh/setup-uv@v6
 
       # comfyui-node-scaffold's test-generated-packs-pass-checks.sh builds each
-      # generated pack with bun (#2224). The version is the one the generator
-      # writes into a pack's .bun-version, so CI tests what a new pack gets.
+      # generated pack with bun (#2224). The version is the template's own
+      # .bun-version, so CI tests what a new pack gets.
       - name: Install bun
         run: |
-          version="$(sed -n 's/^BUN_VERSION = "\(.*\)"$/\1/p' plugins/comfyui-plugin/skills/comfyui-node-scaffold/scaffold.py)"
+          version="$(cat plugins/comfyui-plugin/templates/comfyui-node-pack/.bun-version)"
           test -n "$version"
           npm install -g "bun@${version}"
           bun --version
 
-      # cargo-generate is the generator behind foundryvtt-module-scaffold, so
-      # every test of that skill generates modules with it. Absent, they SKIP;
+      # cargo-generate is the generator behind foundryvtt-module-scaffold and
+      # comfyui-node-scaffold, so the tests of both skills generate with it. Absent, they SKIP;
       # installed, they actually run (#2221).
       #
       # Prebuilt release binary, NOT `cargo install cargo-generate --locked`:

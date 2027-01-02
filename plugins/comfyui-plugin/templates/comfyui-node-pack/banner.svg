@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1344" height="576" viewBox="0 0 1344 576" role="img" aria-label="{{ display_xml }}">
+  <title>{{ display_xml }}</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f1f2a"/>
+      <stop offset="1" stop-color="#12121a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="52%" cy="42%" r="55%">
+      <stop offset="0" stop-color="{{ accent_glow }}" stop-opacity="0.42"/>
+      <stop offset="0.45" stop-color="{{ accent_glow_edge }}" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="{{ accent_sweep }}" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="{{ accent_sweep }}" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="{{ accent_sweep }}" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1344" height="576" fill="#000000"/>
+  <rect width="1344" height="576" fill="url(#glow)"/>
+  <g stroke="{{ accent_web }}" stroke-opacity="0.13" stroke-width="1.5" fill="none">
+    <path d="M470 120 L640 250 L560 400 L760 470 L900 300 L1080 180"/>
+    <path d="M640 250 L900 300 M560 400 L900 300 M470 120 L560 400 M760 470 L1080 380 M900 300 L1180 250"/>
+    <path d="M430 470 L560 400 M1080 180 L1180 250 L1080 380"/>
+  </g>
+  <g fill="{{ accent_dots }}" fill-opacity="0.55">
+    <circle cx="470" cy="120" r="3"/><circle cx="640" cy="250" r="3.5"/>
+    <circle cx="560" cy="400" r="3"/><circle cx="760" cy="470" r="3"/>
+    <circle cx="900" cy="300" r="4"/><circle cx="1080" cy="180" r="3"/>
+    <circle cx="1180" cy="250" r="3"/><circle cx="1080" cy="380" r="3"/>
+    <circle cx="430" cy="470" r="2.5"/>
+  </g>
+  <path d="M0 520 C 360 420, 900 540, 1344 360" stroke="url(#sweep)" stroke-width="6" fill="none"/>
+  <g transform="translate(96,188) scale(0.5)">
+    <rect x="28" y="28" width="344" height="344" rx="76" fill="url(#tile)" stroke="#2a2a36" stroke-width="2"/>
+    <!-- PLACEHOLDER-GLYPH: mirror icon.svg's bespoke pictogram here, then delete
+         this comment. See the note in icon.svg. -->
+    <text x="200" y="212" fill="{{ accent_glyph }}" font-family="Inter, Segoe UI, system-ui, sans-serif"
+          font-size="210" font-weight="700" text-anchor="middle" dominant-baseline="central">{{ initial_xml }}</text>
+  </g>
+  <text x="334" y="300" font-family="Helvetica, Arial, sans-serif" font-weight="bold"
+        font-size="120" fill="#f5f5f7" letter-spacing="-2">{{ display_xml }}</text>
+  <text x="340" y="372" font-family="Helvetica, Arial, sans-serif" font-weight="500"
+        font-size="44" fill="{{ accent_glyph }}">{{ tagline_xml }}</text>
+</svg>

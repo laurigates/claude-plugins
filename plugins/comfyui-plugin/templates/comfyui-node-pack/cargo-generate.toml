@@ -1,0 +1,51 @@
+[template]
+cargo_generate_version = ">=0.23.0"
+
+# Removed from the generated pack entirely.
+ignore = ["hooks"]
+
+# Copied verbatim instead of rendered: these carry GitHub Actions `${{ }}`
+# expressions, which Liquid would render to the empty string, and no template
+# value. clear-autorelease-labels.yml names the reusable-workflow repository, so
+# it IS rendered, with its expressions wrapped in `{% raw %}`.
+exclude = [
+  ".github/workflows/ci.yml",
+  ".github/workflows/publish.yml",
+  ".github/workflows/registry-health.yml",
+  ".github/workflows/release-please.yml",
+]
+
+[hooks]
+# Validates the input, derives the names and colours, and keeps the one source
+# and test file that fits the pack's shape.
+pre = ["hooks/derive-pack.rhai"]
+
+# The free-text patterns refuse what ends or escapes a quoted string: the values
+# land in TOML, JSON, Python and TypeScript strings. An apostrophe is fine.
+#
+# No default for publisher or author_name: both are written into pyproject.toml,
+# the repository URLs and LICENSE, and with --silent a default would put someone
+# else's account there without a word (#3308, #3658). Without one, leaving
+# either out is an error.
+[placeholders]
+display_name = { type = "string", prompt = "Comfy DisplayName, e.g. Touch Numeric", regex = "^[^\"\\\\`\\r\\n]+$" }
+description = { type = "string", prompt = "One-line description", regex = "^[^\"\\\\`\\r\\n]+$" }
+variant = { type = "string", prompt = "Pack variant", choices = [
+  "frontend",
+  "backend",
+  "gesture",
+  "shim",
+], default = "frontend" }
+widgets = { type = "string", prompt = "Target widget names, comma-separated (frontend and backend only; empty = a standalone modal)", default = "", regex = "^[^\"\\\\`\\r\\n]*$" }
+tagline = { type = "string", prompt = "Banner subtitle, at most 46 characters (empty = taken from the description)", default = "", regex = "^[^\"\\\\`\\r\\n]*$" }
+subfamily = { type = "string", prompt = "Accent colour: touch (orange, interaction packs) or info (blue, info and gallery packs)", choices = [
+  "touch",
+  "info",
+], default = "touch" }
+publisher = { type = "string", prompt = "Comfy Registry publisher, also the GitHub owner", regex = "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$" }
+author_name = { type = "string", prompt = "Author name (pyproject.toml, LICENSE, ADR)", regex = "^[^\"\\\\`\\r\\n]+$" }
+workflows_repo = { type = "string", prompt = "Repository with reusable-clear-autorelease-labels.yml", default = "laurigates/.github", regex = "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$" }
+
+# `ignore` lists files dropped when the expression is TRUE.
+[conditional.'variant != "backend"']
+ignore = ["tests/conftest.py", "{{ py_module }}.py"]

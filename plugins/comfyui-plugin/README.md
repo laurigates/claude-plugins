@@ -71,8 +71,9 @@ marketplace. Add the marketplace, then enable the plugin:
 /plugin install comfyui-plugin@laurigates-claude-plugins
 ```
 
-`comfy-node` and `comfyui-node-scaffold` additionally expect `python3` (the
-generator is stdlib-only), plus `uv`, `bun`, and `just` in the generated pack.
+`comfy-node` and `comfyui-node-scaffold` additionally expect `cargo-generate` (the
+generator) and `python3` (the audits), plus `uv`, `bun`, and `just` in the
+generated pack.
 `just assets` needs `rsvg-convert`; `comfyui-screenshot-pipeline` needs Docker.
 
 ## Skills
@@ -80,7 +81,8 @@ generator is stdlib-only), plus `uv`, `bun`, and `just` in the generated pack.
 ### comfyui-node-scaffold
 
 Scaffold a new ComfyUI custom-node repository ready for implementation, in the
-**TypeScript + bun build** architecture (source in `src/`, built to `web/dist/`):
+**TypeScript + bun build** architecture (source in `src/`, built to `web/dist/`). It is generated from a [cargo-generate](https://cargo-generate.github.io/cargo-generate/)
+template of real files in [`templates/comfyui-node-pack/`](templates/README.md):
 
 - `pyproject.toml` with Comfy Registry metadata (`[tool.comfy] includes =
   ["web/dist"]` force-ships the built output)
@@ -96,8 +98,8 @@ Scaffold a new ComfyUI custom-node repository ready for implementation, in the
   frontend bugs)
 - registry art (`icon.svg` / `banner.svg` + a `just assets` rasterizer) that
   **refuses to produce the published PNGs while the placeholder glyph marker is
-  still present**, plus a banner tagline sized to the canvas (`--tagline`;
-  derived from `--desc` when omitted)
+  still present**, plus a banner tagline sized to the canvas (`tagline`;
+  taken from the description when left out)
 - a **finishing-pass gate** in the generated pack: `test_publish_hygiene.py`
   fails CI while the PNGs `[tool.comfy]` points at are missing or still
   placeholders, so a pack can no longer publish a 404 icon with everything green
@@ -106,7 +108,7 @@ The finishing pass is **re-checkable at any time**, against any existing pack â€
 it is a gate, not a note printed once during scaffolding:
 
 ```
-python3 scaffold.py --verify path/to/comfyui-<name>
+python3 scripts/verify-pack.py path/to/comfyui-<name>
 ```
 
 It emits `ICON_PNG=` / `PLACEHOLDER_GLYPH=` / `SCREENSHOTS=`, a
@@ -123,7 +125,7 @@ python3 scripts/check-fleet-drift.py                    # $COMFYUI_FLEET_ROOT, e
 python3 scripts/check-fleet-drift.py --pack comfyui-X   # scope to one pack
 ```
 
-It derives the comparable file set by importing the generator (never a
+It derives the comparable file set by rendering the template (never a
 hand-copied list), and reads per-file authority from `fleet-policy.toml`:
 `managed` (byte-identity; drift is an ERROR), `seed` (pack-owned; never
 compared), `shared` (the fleet leads and the template back-ports â€” but only

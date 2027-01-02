@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # test-generated-packs-pass-checks.sh — a freshly generated pack passes its own
-# checks, for every shape scaffold.py can emit (issue #2224).
+# checks, for every shape the template can produce (issue #2224).
 #
-# The pack's TypeScript lives in Python strings, where no compiler or linter
-# sees it, and its dependency ranges resolve to whatever is newest on the day a
+# The template's files carry Liquid tags, so no compiler or linter can check them
+# in place, and the dependency ranges resolve to whatever is newest on the day a
 # pack is created. The other tests here only match text in the output. This one
 # generates each shape, installs its dependencies and runs the commands the
 # pack's own CI runs: typecheck, build, biome, knip, vitest with coverage, ruff
@@ -15,7 +15,7 @@
 # A last case puts a type error in one pack and expects typecheck to fail, so
 # the passes above mean something.
 #
-# Requires python3, bun and uv, and the network for the installs. SKIPs when a
+# Requires python3, cargo-generate, bun and uv, and the network for the installs. SKIPs when a
 # tool is missing; CI lists it in scripts/required-to-run-tests.txt, where a
 # SKIP is an error.
 
@@ -24,7 +24,8 @@ set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCAFFOLD="${SCRIPT_DIR}/../../scaffold.py"
+# shellcheck source=lib-generate.sh
+source "${SCRIPT_DIR}/lib-generate.sh"
 
 pass=0
 fail=0
@@ -37,7 +38,8 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-for tool in python3 bun uv; do
+require_generator
+for tool in bun uv; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "SKIP: $tool not available" >&2
         exit 0
@@ -48,14 +50,14 @@ WORK="$(mktemp -d)"
 [ -n "$WORK" ] || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$WORK"' EXIT
 
-# <shape> <scaffold.py arguments>. `widget` and `standalone` are both the
-# frontend variant: --widgets swaps the whole entry point.
+# <shape> <variant> [<placeholder>=<value>]. `widget` and `standalone` are both
+# the frontend variant: widgets swaps the whole entry point.
 SHAPES=(
-    "widget --variant frontend --widgets seed,cfg"
-    "standalone --variant frontend"
-    "backend --variant backend"
-    "gesture --variant gesture"
-    "shim --variant shim"
+    "widget frontend widgets=seed,cfg"
+    "standalone frontend"
+    "backend backend"
+    "gesture gesture"
+    "shim shim"
 )
 
 STEPS=(typecheck build biome knip vitest ruff ruff-format pytest)
@@ -99,10 +101,9 @@ run_shape() {
 for shape in "${SHAPES[@]}"; do
     read -r name args <<<"$shape"
     mkdir "$WORK/$name"
-    # shellcheck disable=SC2086 # args is a flag list
-    if python3 "$SCAFFOLD" --name "comfyui-probe-$name" --display "Probe $name" \
-        --desc "A probe pack for checks." --publisher acme-probe --author "A Dev" \
-        --dir "$WORK/$name" $args >"$WORK/$name.generate.log" 2>&1; then
+    # shellcheck disable=SC2086 # args is a word list
+    if generate "$WORK/$name" "comfyui-probe-$name" $args \
+        >"$WORK/$name.generate.log" 2>&1; then
         check "$name: generates" ok ok
         run_shape "$name" &
     else

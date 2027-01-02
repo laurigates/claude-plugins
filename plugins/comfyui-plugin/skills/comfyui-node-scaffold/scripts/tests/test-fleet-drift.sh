@@ -60,7 +60,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR \
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-SCAFFOLD="${SKILL_DIR}/scaffold.py"
+# shellcheck source=lib-generate.sh
+source "${SCRIPT_DIR}/lib-generate.sh"
 CHECKER="${SKILL_DIR}/scripts/check-fleet-drift.py"
 POLICY="${SKILL_DIR}/fleet-policy.toml"
 
@@ -75,15 +76,12 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
+require_generator
 if ! python3 -c 'import tomllib' >/dev/null 2>&1; then
     echo "SKIP: python3 lacks tomllib (needs >= 3.11)" >&2
     exit 0
 fi
-for required in "$SCAFFOLD" "$CHECKER" "$POLICY"; do
+for required in "$CHECKER" "$POLICY"; do
     if [ ! -f "$required" ]; then
         echo "FAIL: missing $required" >&2
         exit 1
@@ -103,10 +101,9 @@ FLEET="${WORK}/fleet"
 mkdir -p "$FLEET"
 
 scaffold_pack() { # scaffold_pack <name> <display>
-    python3 "$SCAFFOLD" \
-        --name "$1" --display "$2" --desc "Fixture pack for the drift test." \
-        --tagline "Fixture pack" --variant frontend --widgets seed \
-        --dir "$FLEET" >/dev/null 2>&1
+    generate "$FLEET" "$1" frontend "display_name=$2" \
+        "description=Fixture pack for the drift test." "tagline=Fixture pack" \
+        "widgets=seed" >/dev/null 2>&1
 }
 
 scaffold_pack comfyui-fixture-one "Fixture One" || {
@@ -480,10 +477,9 @@ mkdir -p "$FLEET13"
 POLICY13="${WORK}/fleet-policy-13.toml"
 cat "$POLICY" >"$POLICY13"
 for i in 01 02 03 04 05 06 07 08 09 10 11 12 13; do
-    python3 "$SCAFFOLD" \
-        --name "comfyui-fleet-${i}" --display "Fleet ${i}" \
-        --desc "Fixture pack for the drift test." --tagline "Fixture pack" \
-        --variant frontend --widgets seed --dir "$FLEET13" >/dev/null 2>&1 || {
+    generate "$FLEET13" "comfyui-fleet-${i}" frontend "display_name=Fleet ${i}" \
+        "description=Fixture pack for the drift test." "tagline=Fixture pack" \
+        "widgets=seed" >/dev/null 2>&1 || {
         echo "FAIL: could not scaffold comfyui-fleet-${i}" >&2
         exit 1
     }
@@ -707,6 +703,20 @@ run_checker "$OUT" >/dev/null
 check "18b: a changed rule is" "1" \
     "$([ "$(field "$OUT" SHARED_MINORITY_COUNT)" -gt 0 ] && echo 1)"
 cp "${WORK}/attr.orig" "$ATTR"
+
+# 19. Without cargo-generate there is no template to compare with. That must
+#     fail, in both output modes: an empty report reads as a clean fleet.
+PYTHON="$(command -v python3)"
+mkdir -p "${WORK}/empty-path"
+for mode in "" --issue-body; do
+    OUT="${WORK}/out19${mode}.txt"
+    PATH="${WORK}/empty-path" "$PYTHON" "$CHECKER" --fleet-root "$FLEET" --policy "$POLICY" \
+        ${mode:+"$mode"} >"$OUT" 2>"${OUT}.err"
+    check "19: no cargo-generate exits 1 ${mode}" "1" "$?"
+    check "19: the error names the tool ${mode}" "yes" \
+        "$(cat "$OUT" "${OUT}.err" | grep -q 'cargo-generate' && echo yes || echo no)"
+done
+check "19: and is STATUS=ERROR" "ERROR" "$(field "${WORK}/out19.txt" STATUS)"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1

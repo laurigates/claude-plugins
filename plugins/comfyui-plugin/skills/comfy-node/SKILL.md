@@ -1,14 +1,14 @@
 ---
 created: 2026-06-04
-modified: 2026-12-23
-reviewed: 2026-12-23
+modified: 2027-01-02
+reviewed: 2027-01-02
 model: opus
 name: comfy-node
 description: >-
   New ComfyUI node pack to a gitops-adopted repo: scaffold, create + seed the
   GitHub repo, open the gitops adoption PR. Use when standing up a new comfyui
   node pack end to end.
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py *), Bash(gh repo view *), Bash(gh repo create *), Bash(git init -b main), Bash(git config user.name), Bash(git add *), Bash(git commit *), Bash(gh auth status), Bash(test *), Bash(grep *), Bash(uv sync *), Bash(bun install), Bash(just check *), Bash(just assets *), Bash(gh pr create *), Bash(gh label list *), Bash(gh secret list *), Bash(gh api *), Bash(task project:comfyui-nodes export), Bash(jq *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
+allowed-tools: Bash(cargo-generate generate *), Bash(python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scripts/verify-pack.py *), Bash(gh repo view *), Bash(gh repo create *), Bash(git init -b main), Bash(git config user.name), Bash(git add *), Bash(git commit *), Bash(gh auth status), Bash(test *), Bash(grep *), Bash(uv sync *), Bash(bun install), Bash(just check *), Bash(just assets *), Bash(gh pr create *), Bash(gh label list *), Bash(gh secret list *), Bash(gh api *), Bash(task project:comfyui-nodes export), Bash(jq *), Read, Write, Edit, Grep, Glob, TodoWrite, AskUserQuestion
 ---
 
 <!-- skill-size-exception: scripts/plugin-compliance-check.sh check_skill_body (comfy-node gitops-owner block, #2142) -->
@@ -45,12 +45,14 @@ Do **not** use it to add a node to an existing pack, or to publish a release
 
 ## The shape it automates
 
-idea → `scaffold.py` → `gh repo create` + seed `main` → gitops PR → **human merges the gitops PR** → tofu-apply on release → remove the import block → implement + release. There is no scaffold PR, and the gate is never merged on the user's behalf. Diagram: [references/pipeline-overview.md](references/pipeline-overview.md).
+idea → `cargo-generate` template → `gh repo create` + seed `main` → gitops PR → **human merges the gitops PR** → tofu-apply on release → remove the import block → implement + release. There is no scaffold PR, and the gate is never merged on the user's behalf. Diagram: [references/pipeline-overview.md](references/pipeline-overview.md).
 
 ## Preconditions
 
 - Run from the directory that holds your pack clones (the new repo lands as a
-  sibling of your other packs, which `--verify` compares it with).
+  sibling of your other packs, which `verify-pack.py` compares it with).
+- `cargo-generate` is installed (a Homebrew formula and a crate); ask the user to
+  install it when it is missing.
 - `gh auth status` is a **personal** account that can create repos. The gitops
   GitHub App *cannot* create repos on user accounts — that is exactly why the
   repo is created out-of-band here and then imported into Terraform state.
@@ -64,8 +66,8 @@ none of them has a default.
 
 | Placeholder | Meaning | Where it comes from |
 |---|---|---|
-| `<owner>` | GitHub account that owns the pack repos; also the scaffold's `--publisher` | `PublisherId` in a sibling pack's `pyproject.toml`, else `gh api user --jq .login` |
-| `<author>` | Name in the generated LICENSE and `pyproject.toml` authors; the scaffold's `--author` | `authors[0].name` in a sibling pack's `pyproject.toml`, else `git config user.name` |
+| `<owner>` | GitHub account that owns the pack repos; also the scaffold's `publisher` | `PublisherId` in a sibling pack's `pyproject.toml`, else `gh api user --jq .login` |
+| `<author>` | Name in the generated LICENSE and `pyproject.toml` authors; the scaffold's `author_name` | `authors[0].name` in a sibling pack's `pyproject.toml`, else `git config user.name` |
 | `<iac-repo>` | `owner/name` of the repo that manages repository settings as code | `iac_repo:` in `.claude/comfyui-plugin.local.md` |
 | `<iac-dir>` | Local clone of `<iac-repo>` | `iac_dir:` in the same file |
 
@@ -84,10 +86,10 @@ From the idea, derive and **show the user** before creating anything external:
 | Field | How to derive | Example |
 |-------|---------------|---------|
 | `--name` | `comfyui-<kebab>`; reuse the family prefix (`touch-…` for touch UX). | `comfyui-touch-resize` |
-| `--display` | Title-case. | `Touch Resize` |
-| `--desc` | One line, registry-facing. | `Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch.` |
-| `--variant` | `gesture` for canvas interactions (resize/move/region); `frontend` for a per-widget modal; `backend` only if it reads disk / serves data. | `gesture` |
-| `--widgets` | CSV of target widget names (modal variants only; omit for `gesture`). | — |
+| `display_name` | Title-case. | `Touch Resize` |
+| `description` | One line, registry-facing. | `Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch.` |
+| `variant` | `gesture` for canvas interactions (resize/move/region); `frontend` for a per-widget modal; `backend` only if it reads disk / serves data. | `gesture` |
+| `widgets` | CSV of target widget names (modal variants only; omit for `gesture`). | — |
 | topics | `["comfyui","comfyui-nodes",…]` + facet tags. | `…,"mobile","touch","resize"` |
 
 Confirm the name and variant with the user — these are hard to change after the
@@ -117,10 +119,11 @@ All three must report free. Stop and surface any collision.
 ## Phase 2 — Scaffold + local green check
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py --name comfyui-touch-resize --display "Touch Resize" --desc "Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch." --variant gesture --publisher <owner> --author "<author>"
+cargo-generate generate --path ${CLAUDE_SKILL_DIR}/../../templates/comfyui-node-pack --name comfyui-touch-resize --vcs none --silent --define "display_name=Touch Resize" --define "description=Selection-gated corner grab-handle resize for ComfyUI nodes and groups on touch." --define variant=gesture --define "publisher=<owner>" --define "author_name=<author>"
 ```
 
-Then install and check it locally (the scaffold prints these too):
+What a refused run leaves behind, and the optional values, are in
+`comfyui-node-scaffold` § How to run. Then install and check it locally:
 
 ```sh
 cd comfyui-touch-resize
@@ -145,10 +148,9 @@ and `banner.svg`, delete the `PLACEHOLDER-GLYPH` markers, run `just assets`,
 `git add` the PNGs and re-run `just check` until it passes. Otherwise CI on `main`
 stays red until Phase 6 does it, so tell the user.
 
-The scaffold prints a **finishing-pass audit** (issue #1877): it emits the
-registry icon/banner SVGs + `Icon`/`Banner` wiring and the renovate /
-registry-health / clear-autorelease workflows, and grades the follow-ups it can't
-do itself. Before the first release, run `just assets` (rasterizes `icon.svg` /
+The pack ships the registry icon/banner SVGs + `Icon`/`Banner` wiring and the
+renovate / registry-health / clear-autorelease workflows. The **finishing-pass
+audit** (issue #1877), run in Phase 6, grades what the template cannot do itself. Before the first release, run `just assets` (rasterizes `icon.svg` /
 `banner.svg` → the PNGs the registry serves; needs `rsvg-convert`) and commit the
 PNGs. The screenshot pipeline stays deferred to the `comfyui-screenshot-pipeline`
 skill (`just screenshots`) — surface it as a Phase 6 follow-up.
@@ -332,7 +334,7 @@ hygiene, the failure-mode rows below — applies unchanged.
 **Run the gate before declaring done** — do not close on a self-authored summary:
 
 ```sh
-python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py --verify comfyui-touch-resize
+python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scripts/verify-pack.py comfyui-touch-resize
 ```
 
 Read `STATUS=`; the exit code is 1 on ERROR.
@@ -369,9 +371,9 @@ When a phase fails — `publish.yml` `--token` error, empty release-please `clie
   repo's apply workflow (here, `tofu-apply.yml` triggered by publishing the
   release-please release; see `<iac-dir>/CLAUDE.md` or its README). Local
   `<iac-dir>` work is `plan`/`validate` only.
-- The scaffold now emits the registry finishing-pass pieces (icon/banner SVGs +
-  wiring, renovate + registry-health + clear-autorelease workflows) and audits
-  for the rest; `just assets` (rsvg-convert) produces the served PNGs. See the
+- The template ships the registry finishing-pass pieces (icon/banner SVGs +
+  wiring, renovate + registry-health + clear-autorelease workflows) and
+  `verify-pack.py` audits the rest; `just assets` (rsvg-convert) produces the served PNGs. See the
   finishing-pass note in Phase 2 (issue #1877).
 - Screenshots pipeline + `docs/blueprint/` PRD/ADR set are not scaffolded; add
   them later from a reference pack (the `comfyui-screenshot-pipeline` skill) if
