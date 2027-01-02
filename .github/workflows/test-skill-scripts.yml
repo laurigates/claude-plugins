@@ -67,8 +67,8 @@ on:
       - '**/evals.json'
       - 'plugins/*-plugin/hooks.json'
       - 'justfile'
-      # scripts/tests/test-auto-resolve-workflow-gate.sh extracts and runs the
-      # merge step of this workflow.
+      # scripts/tests/test-auto-resolve-workflow-gate.sh and
+      # test-auto-resolve-rebase.sh extract and run steps of this workflow.
       - '.github/workflows/auto-resolve-conflicts.yml'
       # scripts/tests/test-obsidian-cli-changelog-transcript.sh pins this
       # workflow's transcript redact + upload steps (#2765).

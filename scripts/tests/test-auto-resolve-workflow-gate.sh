@@ -7,9 +7,9 @@
 # .github/workflows/, GitHub refused the push, the PR stayed conflicting, and
 # the next push to main repeated it: all 9 failed runs between 2026-09-24 and
 # 2026-10-24 (run 39462940904). The job now pushes with the release-please App
-# token, and "Merge base and resolve additive conflicts" reads the App's
-# `workflows` permission before a merge that changes workflow files: without
-# `write` it aborts the merge, sets outcome=blocked_workflows, and comments on
+# token, and "Rebase onto base and resolve additive conflicts" reads the App's
+# `workflows` permission before a sync that changes workflow files: without
+# `write` it starts no rebase, sets outcome=blocked_workflows, and comments on
 # the PR once, @-mentioning laurigates so the skip notifies someone (#3201).
 #
 # It EXTRACTS the shipped `run:` body with PyYAML and runs it in scratch
@@ -21,7 +21,7 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 WORKFLOW="${1:-$repo_root/.github/workflows/auto-resolve-conflicts.yml}"
-MERGE_STEP='Merge base and resolve additive conflicts'
+MERGE_STEP='Rebase onto base and resolve additive conflicts'
 
 for tool in python3 git; do
   command -v "$tool" >/dev/null || { echo "FATAL: $tool not found on PATH" >&2; exit 1; }

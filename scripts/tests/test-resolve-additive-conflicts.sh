@@ -132,7 +132,42 @@ out3=$(cd "$mixed" && python3 "$RESOLVER" 2>&1)
   && pass "mixed: 1 additive resolved, 1 semantic remaining" \
   || fail "mixed: expected RESOLVED=1 REMAINING=1, got RESOLVED=$(field "$out3" RESOLVED_COUNT) REMAINING=$(field "$out3" REMAINING_COUNT)"
 
-rm -rf "$repo1" "$repo2" "$mixed"
+# --- Test 4: both sides add the same YAML key → left for the LLM (PR #4295) ---
+# The union kept both `type-labels:` lines, which GitHub rejects. Different keys
+# are still a union.
+yaml=$(mktemp -d) || exit 1
+[ -n "$yaml" ] && [ -d "$yaml" ] || { echo "setup failed" >&2; exit 1; }
+(
+  cd "$yaml" || exit 1
+  git init -q
+  git config user.email t@e.com
+  git config user.name t
+  git config commit.gpgsign false
+  git config merge.ff false
+  def=$(git symbolic-ref --short HEAD)
+  printf 'with:\n  mode: audit\n' | tee same.yml >other.yml
+  git add .
+  git commit -qm base
+  git switch -qc theirs
+  printf 'with:\n  mode: audit\n  # why\n  labels: a,b\n' >same.yml
+  printf 'with:\n  mode: audit\n  labels: a\n' >other.yml
+  git commit -qam theirs
+  git switch -q "$def"
+  git switch -qc ours
+  printf 'with:\n  mode: audit\n  labels: a,c\n' >same.yml
+  printf 'with:\n  mode: audit\n  dry-run: true\n' >other.yml
+  git commit -qam ours
+  git merge --no-ff theirs >/dev/null 2>&1 || true
+)
+out4=$(cd "$yaml" && python3 "$RESOLVER" 2>&1)
+grep -q 'FILE=same.yml REASON=repeated-yaml-key' <<<"$out4" && grep -q '^<<<<<<<' "$yaml/same.yml" \
+  && pass "yaml: a key both sides add is left for the LLM" \
+  || fail "yaml: same.yml was not left conflicting: $out4"
+grep -q 'FILE=other.yml REASON=additive-union' <<<"$out4" \
+  && pass "yaml: different keys are still a union" \
+  || fail "yaml: other.yml was not resolved: $out4"
+
+rm -rf "$repo1" "$repo2" "$mixed" "$yaml"
 
 echo "=== Results: $PASS passed, $FAIL failed ==="
 [ "$FAIL" -eq 0 ]
