@@ -166,20 +166,8 @@ Then implement, and wire up infra:
 1. **Implement the modal** in `src/index.ts` — tune `TARGET_WIDGETS` and replace
    the `openPicker` stub with the real modal body (`import { fuzzyRank } from
    "@laurigates/comfy-modal-kit"` for search, `openModalShell` for the dialog).
-   For the standalone-modal shape, keep the Touch Tools hub wiring intact and
-   swap the placeholder `pi pi-th-large` icon for a fitting PrimeIcon — see
-   [references/variants.md](references/variants.md) § "The Touch Tools hub
-   contract".
-   For the `backend` variant, fill in `<module>.py`'s node + endpoints; widen
-   `ALLOWED_EXTENSIONS` explicitly for any new file type read off disk. For the
-   `gesture` variant, tune the pointer layer
-   (`selectedNodes`/`nodeScreenRect`/`hitHandle`/`resizedGeometry`) and
-   re-measure `CONFIG.handleHitRadius` against this pack's handle placement,
-   keeping the gesture recognizable on the first `pointerdown` per the contract
-   in [references/variants.md](references/variants.md). For the
-   `shim` variant,
-   replace the placeholder `SHIMS` entry — link the upstream issue, point the
-   selector at a stable `data-testid`, keep each shim fail-soft.
+   What to fill in for the standalone-modal, `backend`, `gesture` and `shim`
+   shapes: [references/implementing-the-pack.md](references/implementing-the-pack.md#what-to-fill-in-per-variant).
 2. **Add the repo to `gitops/repositories.tf`** with `comfy_registry = true`
    (and `release_please = true`). On apply, gitops pushes both the release-please
    App credentials **and** the `REGISTRY_ACCESS_TOKEN` secret. No per-repo secret

@@ -100,3 +100,18 @@ registry serves), `CLAUDE.md`, the migration ADR, `README`, `LICENSE`, and
   pytest + vitest gate covers pure helpers only; modal DOM is otherwise left to
   the manual browser smoke matrix — which is exactly the gap that let an
   empty-modal bug ship green. (`vitest --environment jsdom`.)
+
+## What to fill in per variant
+
+- **Standalone modal**: keep the Touch Tools hub wiring intact and swap the
+  placeholder `pi pi-th-large` icon for a fitting PrimeIcon; see
+  [variants.md](variants.md) § "The Touch Tools hub contract".
+- **`backend`**: fill in `<module>.py`'s node and endpoints. Widen
+  `ALLOWED_EXTENSIONS` explicitly for any new file type read off disk.
+- **`gesture`**: tune the pointer layer
+  (`selectedNodes`/`nodeScreenRect`/`hitHandle`/`resizedGeometry`) and re-measure
+  `CONFIG.handleHitRadius` against this pack's handle placement, keeping the
+  gesture recognizable on the first `pointerdown` per the contract in
+  [variants.md](variants.md).
+- **`shim`**: replace the placeholder `SHIMS` entry. Link the upstream issue,
+  point the selector at a stable `data-testid`, and keep each shim fail-soft.
