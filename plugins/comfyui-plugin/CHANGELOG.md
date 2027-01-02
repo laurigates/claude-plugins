@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.19.0...comfyui-plugin-v2.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **comfyui-plugin:** `comfyui-node-scaffold/scaffold.py` is gone. Generate a pack with cargo-generate, and audit one with `scripts/verify-pack.py <pack>`.
+
+### Features
+
+* **comfyui-plugin:** generate packs from a cargo-generate template ([#4311](https://github.com/laurigates/claude-plugins/issues/4311)) ([5eb4c5e](https://github.com/laurigates/claude-plugins/commit/5eb4c5e53609dca81641af51b932e3c16c4f1970))
+
 ## [1.19.0](https://github.com/laurigates/claude-plugins/compare/comfyui-plugin-v1.18.0...comfyui-plugin-v1.19.0) (2027-01-01)
 
 
