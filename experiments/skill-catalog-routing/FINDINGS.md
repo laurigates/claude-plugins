@@ -186,3 +186,36 @@ each model's abstention temperament.
   everywhere — the recommended description shape.
 - **Weaker models benefit most** from descriptions; strong models route well from
   names + a short capability phrase.
+
+---
+
+# Follow-up: C5 on real descriptions (#2119, December 2026)
+
+The runs above shortened a throwaway catalog. This trial rewrote four shipped
+descriptions to the `C5` shape and compared routing before and after.
+
+| skill | before | after | PR |
+|---|---|---|---|
+| `testing-plugin/test-run` | 192 chars | 142 chars | #4248 |
+| `testing-plugin/test-quick` | 187 chars | 135 chars | #4248 |
+| `reverse-engineering-plugin/sgx-sealed-secret-recovery` | 298 chars | 173 chars | #4277 |
+| `reverse-engineering-plugin/firmware-dump-region-map` | 297 chars | 186 chars | #4277 |
+
+- **#4248, in the harness** (8 `cl1-*` tasks, 3 runs, C4 catalog), top-1 before
+  and after: haiku 1.00 and 0.96, sonnet 0.88 and 0.88, opus 1.00 and 1.00. The
+  haiku difference is one miss in 24 on a task whose gold skill was not edited,
+  and it did not recur.
+- **#4277, outside the harness** (8 new tasks, one run each on Haiku 5.5 and
+  Sonnet 5.6): old and new text both routed 8 of 8. `claude -p` could not sign in
+  from that cloud session, so these numbers are not comparable with the tables
+  above.
+
+## Result
+
+`C5` held on real descriptions: 338 characters fewer over four skills, and no
+routing loss that could be attributed to a rewrite. The sample is small (four
+skills, 16 tasks), so a loss of a few percent is not ruled out.
+
+Lauri closed the trial on 2027-01-02. Descriptions still in the WARN band are
+shortened when the skill is next edited, not in a sweep; the method is in
+`.claude/rules/skill-quality.md` § Shortening a description.

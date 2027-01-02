@@ -169,6 +169,16 @@ The length band is enforced automatically:
 |---|---|
 | `Comprehensive guide to ast-grep including installation, usage, common patterns, and integration with editor tooling for structural code search and refactoring across large codebases.` (180 chars, keywords late) | `ast-grep structural code search/rewrite. Use when refactoring signatures across files, finding AST patterns, detecting anti-patterns.` (135 chars, keywords first) |
 
+### Shortening a description
+
+Shorten a WARN-band description when you next edit its skill; there is no separate sweep. Pick what tells the skill apart from its siblings first, then compress:
+
+1. Keep the capability phrase and that discriminator. They carry most of the routing signal.
+2. Keep one `Use when <trigger>` clause, with the literal `Use when`. Drop further triggers and lists of frameworks or flags.
+3. Change one or two skills per PR, and compare routing before and after with tasks in `experiments/skill-catalog-routing/tasks/`: one that should pick the skill, one near miss.
+
+Four shipped descriptions went from 187-298 to 135-186 characters this way with no attributable routing loss: [`FINDINGS.md`](../../experiments/skill-catalog-routing/FINDINGS.md), last section.
+
 ### Why this matters for plugin authors
 
 A plugin with 35 skills × 220 chars consumes ~3,100 tokens on its own — already over a default 200K-context budget before the user enables any other plugin. Tightening to 130 chars cuts that to ~1,950 tokens, leaving headroom for the user's other plugins. See [`skill-listing-budget`](https://claudefa.st/blog/guide/mechanics/skill-listing-budget) for the upstream rationale.
