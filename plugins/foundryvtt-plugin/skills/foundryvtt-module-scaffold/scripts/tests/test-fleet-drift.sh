@@ -7,7 +7,7 @@
 # that class of lag as BACKPORT rows (#2494).
 #
 # This test is SEMANTIC: it EXECUTES the checker against fixture module trees
-# scaffolded by the real generator and then mutated, rather than grepping the
+# generated from the real template and then mutated, rather than grepping the
 # checker for the text of a check (the #1417 lesson).
 #
 # Cases, in the order they run:
@@ -31,8 +31,10 @@
 #       -> SHARED_SPLIT and NO BACKPORT; a 3/5 majority -> BACKPORT
 #   11. --issue-body prints nothing for a clean fleet, and a split section
 #       without a back-port section for a split fleet
+#   12. no cargo-generate on PATH -> STATUS=ERROR, exit 1, in both output modes
 #
-# Requires python3 (>= 3.11 for tomllib); SKIPs cleanly when unavailable.
+# Requires python3 (>= 3.11 for tomllib) and cargo-generate; SKIPs when either is
+# unavailable.
 
 set -uo pipefail
 
@@ -42,7 +44,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR \
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-SCAFFOLD="${SKILL_DIR}/scaffold.py"
+# shellcheck source=lib-generate.sh
+. "${SCRIPT_DIR}/lib-generate.sh"
 CHECKER="${SKILL_DIR}/scripts/check-fleet-drift.py"
 POLICY="${SKILL_DIR}/fleet-policy.toml"
 
@@ -57,15 +60,12 @@ check() { # check <description> <expected> <actual>
     fi
 }
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "SKIP: python3 not available" >&2
-    exit 0
-fi
+require_generator
 if ! python3 -c 'import tomllib' >/dev/null 2>&1; then
     echo "SKIP: python3 lacks tomllib (needs >= 3.11)" >&2
     exit 0
 fi
-for required in "$SCAFFOLD" "$CHECKER" "$POLICY"; do
+for required in "$CHECKER" "$POLICY"; do
     if [ ! -f "$required" ]; then
         echo "FAIL: missing $required" >&2
         exit 1
@@ -85,9 +85,7 @@ FLEET="${WORK}/fleet"
 mkdir -p "$FLEET"
 
 scaffold_module() { # scaffold_module <fleet-dir> <name> <variant>
-    python3 "$SCAFFOLD" \
-        --name "$2" --display "Fixture $2" --desc "Fixture module for the drift test." \
-        --variant "$3" --dir "$1" >/dev/null 2>&1
+    generate "$1" "$2" "$3" "Fixture $2" "Fixture module for the drift test." >/dev/null 2>&1
 }
 
 # Two different variants, so a variant-specific file cannot pass as fleet-wide.
@@ -409,6 +407,23 @@ python3 "$CHECKER" --fleet-root "$FLEET5" --policy "$POLICY" --issue-body \
 check "11: the split fleet's issue body has a split section" "1" \
     "$(grep -cxF "## \`shared\`: no fleet majority, direction undecided (WARN)" "$OUT")"
 check "11: and no back-port section" "0" "$(grep -c 'template should back-port' "$OUT")"
+
+# --------------------------------------------------------------------------- #
+# 12. Without cargo-generate nothing can be compared. An OK (or an empty issue
+#     body with exit 0) would read as a clean fleet.
+# --------------------------------------------------------------------------- #
+PYTHON="$(command -v python3)"
+mkdir -p "${WORK}/empty-path"
+OUT="${WORK}/no-generator.txt"
+PATH="${WORK}/empty-path" "$PYTHON" "$CHECKER" --fleet-root "$FLEET" --policy "$POLICY" \
+    >"$OUT" 2>"${OUT}.err"
+check "12: no cargo-generate exits 1" "1" "$?"
+check "12: no cargo-generate is STATUS=ERROR" "ERROR" "$(field "$OUT" STATUS)"
+check "12: REASON names the missing tool" "1" "$(grep -c '^REASON=cargo-generate is not installed' "$OUT")"
+OUT="${WORK}/no-generator.md"
+PATH="${WORK}/empty-path" "$PYTHON" "$CHECKER" --fleet-root "$FLEET" --policy "$POLICY" \
+    --issue-body >"$OUT" 2>"${OUT}.err"
+check "12: --issue-body exits 1 too" "1" "$?"
 
 printf '\n%s: %d passed, %d failed\n' "$(basename "$0")" "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1

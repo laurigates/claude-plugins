@@ -1576,17 +1576,15 @@ assert_absent "feedback-session: granted gh repo view raises no grant issue" \
 rm -rf "${root:?}/plugins/$PLUGIN/skills/feedback-session"
 
 # ============================================================================
-# Regression (#3308): the end-to-end pipelines (foundryvtt-module, comfy-node)
-# resolve <owner> from context, but each scaffold defaults --publisher to one
-# maintainer's account. A `scaffold.py --name` line without --publisher writes
-# that account into module.json's url/manifest/download while the repo is
-# created under <owner>. The guard keys on the skill directory name, so the
-# fixture is named literally "foundryvtt-module" and carries the #2142
-# owner-reference token so that unrelated rule stays green.
+# Regression (#3308): the comfy-node pipeline resolves <owner> from context, but
+# its scaffold defaults --publisher to one maintainer's account. A
+# `scaffold.py --name` line without --publisher writes that account into the
+# generated repo URLs while the repo is created under <owner>. The guard keys on
+# the skill directory name, so the fixture is named literally "comfy-node".
 # ============================================================================
 make_pipeline_skill() {
   # make_pipeline_skill <scaffold-line-or-empty> [<extra-body-line>] [<skill-name>]
-  local skill="${3:-foundryvtt-module}"
+  local skill="${3:-comfy-node}"
   local dir="$root/plugins/$PLUGIN/skills/$skill"
   rm -rf "$dir"
   mkdir -p "$dir"
@@ -1609,7 +1607,7 @@ make_pipeline_skill() {
     fi
   } > "$dir/SKILL.md"
 }
-PIPE_BASE='python3 ${CLAUDE_SKILL_DIR}/../foundryvtt-module-scaffold/scaffold.py --name foundryvtt-x --display "X" --desc "X." --variant basic'
+PIPE_BASE='python3 ${CLAUDE_SKILL_DIR}/../comfyui-node-scaffold/scaffold.py --name comfyui-x --display "X" --desc "X." --variant basic'
 
 # --- The pre-fix shape: no --publisher on the scaffold line must FAIL --------
 make_pipeline_skill "$PIPE_BASE"
@@ -1647,24 +1645,9 @@ run_check; out_pub4="$OUT"; rc_pub4="$RC"
 assert_eq "pipeline: scaffold line with --publisher exits 0" "$rc_pub4" "0"
 assert_absent "pipeline: compliant shape raises no #3308 issue" \
   "$out_pub4" "#3308"
-rm -rf "${root:?}/plugins/$PLUGIN/skills/foundryvtt-module"
+rm -rf "${root:?}/plugins/$PLUGIN/skills/comfy-node"
 
-# --- The standalone scaffold skill is guarded too (#3308) -------------------
-# foundryvtt-module-scaffold's own examples omitted --publisher, so following
-# that skill directly wrote the default owner into module.json.
-SCAF_BASE='python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name foundryvtt-x --display "X" --desc "X."'
-make_pipeline_skill "$SCAF_BASE" "" foundryvtt-module-scaffold
-run_check; out_pub5="$OUT"; rc_pub5="$RC"
-assert_eq "scaffold skill: scaffold line without --publisher exits 1" "$rc_pub5" "1"
-assert_contains "scaffold skill: missing --publisher is named (#3308)" \
-  "$out_pub5" "foundryvtt-module-scaffold: a 'scaffold.py --name' invocation omits --publisher <owner>"
-make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" "" foundryvtt-module-scaffold
-run_check; out_pub6="$OUT"; rc_pub6="$RC"
-assert_eq "scaffold skill: scaffold line with --publisher exits 0" "$rc_pub6" "0"
-assert_absent "scaffold skill: compliant shape raises no #3308 issue" \
-  "$out_pub6" "#3308"
-rm -rf "${root:?}/plugins/$PLUGIN/skills/foundryvtt-module-scaffold"
-
+SCAF_BASE='python3 ${CLAUDE_SKILL_DIR}/scaffold.py --name comfyui-x --display "X" --desc "X."'
 # comfyui-node-scaffold keeps most invocations in references/, so its sidecars
 # are read too (#3992).
 make_pipeline_skill "$SCAF_BASE --publisher <owner> --author \"<author>\"" "" comfyui-node-scaffold

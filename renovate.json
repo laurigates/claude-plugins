@@ -111,15 +111,6 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\s+\\w+_VERSION:\\s*\"(?<currentValue>[^\"]+)\""
       ],
       "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "Version constants in a skill's scaffold.py, annotated with `# renovate: datasource=... depName=...` above each <TOOL>_VERSION = \"x.y.z\" line. scaffold.py duplicates the pins of the cargo-generate template beside it (test-template-parity.sh asserts byte-identical output), so these must bump in the same PR as the template's package.json; they do, because both updates share a depName and so a branch name. depType mirrors the template's devDependencies so the automerge rule treats both halves alike.",
-      "managerFilePatterns": ["/(^|/)[^/]+-plugin/skills/[^/]+/scaffold\\.py$/"],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+_VERSION = \"(?<currentValue>[^\"]+)\""
-      ],
-      "depTypeTemplate": "devDependencies"
     }
   ],
   "pre-commit": {
@@ -154,11 +145,8 @@
       "pinDigests": true
     },
     {
-      "description": "Keep the foundry module scaffold's caret ranges as ranges. The global rangeStrategy `pin` would pin templates/foundryvtt-module/package.json, and the regex manager has no pin update for the matching scaffold.py constants, so the pin PR alone would break test-template-parity.sh. With `replace`, both managers compute the same new value and land on the same branch.",
-      "matchFileNames": [
-        "plugins/foundryvtt-plugin/templates/foundryvtt-module/package.json",
-        "plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scaffold.py"
-      ],
+      "description": "Keep the foundry module template's caret ranges as ranges. The global rangeStrategy `pin` would turn them into exact pins, which every generated module would then start from.",
+      "matchFileNames": ["plugins/foundryvtt-plugin/templates/foundryvtt-module/package.json"],
       "rangeStrategy": "replace"
     },
     {

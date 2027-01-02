@@ -123,27 +123,20 @@ refs exactly like this repo's own CI workflows — the `pinDigests` rule stays
 confined to skill markdown, which is where a hand-transcribed SHA is a hazard
 rather than an inconvenience.
 
-**A generator that duplicates its template's pins needs a manager of its own.**
-The foundry `scaffold.py` carries `*_VERSION` constants that must equal the
-cargo-generate template's pins, or `test-template-parity.sh` fails. No built-in
-manager reads Python constants, so each one carries a
-`# renovate: datasource=npm depName=<pkg>` comment that a regex customManager
-reads. Both halves share a depName, so Renovate puts them on the same branch.
-The pair is also exempt from `rangeStrategy: pin`, which would pin only
-`package.json`. A renovate dry run against the old and new config showed every
-template update gaining a matching scaffold.py update with the same new value
-and branch.
+**A template's caret ranges stay ranges.** The global `rangeStrategy: pin` would
+turn the `^x.y.z` ranges in the foundry template's `package.json` into exact
+pins, so `renovate.json` sets `replace` for that file.
 
-Prefer removing a duplicate pin to managing it. The template used to repeat the
+Prefer removing a duplicate pin to managing it. The foundry generator was once a
+Python script that repeated every pin of its template, kept equal by a regex
+customManager and a test; making the template the only generator removed both
+(#2223). The template also used to repeat the
 biome version in the `biome.json` `$schema` URL and in the CI `setup-biome`
 `version:` input. The hosted runner (`renovate:43`) extracts neither, so
 generated repos drifted: package.json moved on while CI kept linting with the
 old biome. The template now points `$schema` at
 `./node_modules/@biomejs/biome/configuration_schema.json` and runs biome in CI
 via `bun run lint`, which leaves package.json as the only copy.
-`test-manifest-invariants.sh` § RENOVATE SEES EVERY SCAFFOLD PIN applies
-`renovate.json`'s patterns to `scaffold.py` and fails when a constant is not
-extracted or disagrees with `package.json`.
 
 ## Authoring checklist
 

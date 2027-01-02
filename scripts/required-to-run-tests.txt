@@ -27,7 +27,11 @@
 # .github/workflows/test-skill-scripts.yml — the two belong together.
 
 # cargo-generate  (workflow: "Install cargo-generate")
-plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-template-parity.sh
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-template-smoke.sh
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-manifest-invariants.sh
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-app-biome-format.sh
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-biome-markdown-off.sh
+plugins/foundryvtt-plugin/skills/foundryvtt-module-scaffold/scripts/tests/test-fleet-drift.sh
 
 # ast-grep  (workflow: "Install ast-grep")
 plugins/code-quality-plugin/skills/code-antipatterns/scripts/tests/test-rules-project.sh
