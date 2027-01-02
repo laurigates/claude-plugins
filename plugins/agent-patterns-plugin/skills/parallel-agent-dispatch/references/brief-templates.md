@@ -171,7 +171,7 @@ permission to run the script and the requirement to clear it.
 
 A verifier that must prove a test has teeth mutates the subject, runs the suite,
 and restores. Brief it to run every mutation through
-`teeth-check.py`, which `testing-plugin:mutation-testing` ships in its scripts
+`teeth-check.py`, which `testing-plugin:test-teeth-check` ships in its scripts
 directory, rather than writing a
 `cp` + `sed -i` + `cp` sequence in its own Bash line. The `sed-inplace` hook blocks
 that sequence, a subagent without the tool cannot work around the block, and the
