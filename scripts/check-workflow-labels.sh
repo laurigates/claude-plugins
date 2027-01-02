@@ -68,7 +68,8 @@ set -euo pipefail
 # -- never to silence a finding. Each entry below was confirmed present via the
 # GitHub label API on 2026-08-21. build:comfyui-plugin is the renamed
 # comfyui-plugin label: .github/issue-labels.json owns it (provisioned by the
-# issue-labels workflow).
+# issue-labels workflow), and so are the other build: labels. The core: labels
+# come from laurigates/gitops. Those five were confirmed present on 2027-01-01.
 #
 # One entry per LINE, not per word: GitHub label names may contain spaces
 # (release-please ships "autorelease: pending"), so a whitespace-split allowlist
@@ -80,7 +81,12 @@ set -euo pipefail
 DEFAULT_ALLOWLIST='maintenance
 bug
 stranded-work
-build:comfyui-plugin'
+build:comfyui-plugin
+build:evaluate-plugin
+build:obsidian-plugin
+core:agent
+core:ci
+core:quality'
 
 STRICT=0
 ROOT_DIR=""

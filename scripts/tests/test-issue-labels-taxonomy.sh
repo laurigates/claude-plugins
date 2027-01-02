@@ -10,6 +10,10 @@
 #
 # Case B feeds a taxonomy missing one plugin and requires the guard to name it,
 # so a guard that compares nothing cannot pass.
+#
+# Case D: every workflow that files a report attaches a type and a routing label
+# itself (#4082). An issue opened with GITHUB_TOKEN starts no workflow, so the
+# issue-labels workflow never sees it and the weekly audit listed each report.
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,6 +69,40 @@ echo "=== C: a wrong path glob is named ==="
 jq --arg k "$first" '.build[$k].paths = ["other/**"]' "$taxonomy" >"$tmp/tax.json"
 out=$(problems "$tmp/tax.json")
 grep -qF "paths: build.$first" <<<"$out" && ok "wrong glob reported" || notok "wrong glob not reported: $out"
+
+echo "=== D: filed reports carry a type and a routing label ==="
+# unlabelled <workflow dir> — one line per filing step that lacks either label.
+unlabelled() {
+  python3 - "$1" "$repo_root/.github/workflows/issue-labels.yml" <<'PY'
+import pathlib, re, sys, yaml
+types = set(yaml.safe_load(open(sys.argv[2]))["jobs"]["issue-labels"]["with"]["type-labels"].split(","))
+seen = 0
+for wf in sorted(pathlib.Path(sys.argv[1]).glob("*.yml")):
+    for job in (yaml.safe_load(wf.read_text()).get("jobs") or {}).values():
+        for step in job.get("steps") or []:
+            w, run = step.get("with") or {}, step.get("run") or ""
+            if "script-to-issue@" in step.get("uses", "") and w.get("script"):
+                lists = [f"{w['label']},{w.get('extra-labels', 'maintenance')}"]
+            else:
+                lists = re.findall(r"publish-agent-issue\.sh(?:[^\n]*\\\n)*?[^\n]*--label \"([^\"$]+)\"", run)
+            for labels in lists:
+                seen += 1
+                got = [x.strip() for x in labels.split(",")]
+                if not types & set(got):
+                    print(f"{wf.name}: no type label in {labels}")
+                if not any(x.startswith(("build:", "area:", "core:")) for x in got):
+                    print(f"{wf.name}: no routing label in {labels}")
+print(f"SEEN={seen}", file=sys.stderr)
+PY
+}
+out=$(unlabelled "$repo_root/.github/workflows" 2>"$tmp/seen")
+seen=$(sed -n 's/^SEEN=//p' "$tmp/seen")
+[ -z "$out" ] && ok "every filing step attaches both" || notok "$out"
+[ "${seen:-0}" -ge 11 ] && ok "$seen filing steps read" || notok "only ${seen:-0} filing steps read: $(cat "$tmp/seen")"
+mkdir "$tmp/wf"
+sed 's/"research-radar,maintenance,core:agent"/"research-radar"/' "$repo_root/.github/workflows/research-radar.yml" >"$tmp/wf/research-radar.yml"
+out=$(unlabelled "$tmp/wf" 2>/dev/null)
+[ "$(grep -c '^research-radar.yml: no ' <<<"$out")" -eq 2 ] && ok "a report with only its own label is named twice" || notok "bare report not reported: $out"
 
 echo "PASSED=$pass_count FAILED=$fail_count"
 [ "$fail_count" -eq 0 ]
