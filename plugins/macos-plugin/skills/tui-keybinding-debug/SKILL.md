@@ -3,7 +3,7 @@ name: tui-keybinding-debug
 description: "Debug dead TUI/terminal keybindings — terminal interception, macOS Option typing Unicode, layout-impossible chords, legacy aliasing. Use when a configured key does nothing in a TUI, fzf, or shell app."
 allowed-tools: Bash(kitty --debug-keyboard), Bash(grep *), Read, Grep
 created: 2026-07-05
-modified: 2026-12-23
+modified: 2027-01-02
 reviewed: 2026-12-23
 ---
 
@@ -80,8 +80,6 @@ Match the dead chord against this table of commonly-intercepted combos:
 
 Distinguishing default from user config still matters: removing a user map costs nothing the user did not add, while freeing a built-in default gives up a terminal feature (`Ctrl+Shift+Arrow` scrolling and tab switching).
 
-> Canonical break (jnv on kitty): the JSON-viewer nav keys looked completely dead. Root cause was not jnv — kitty intercepted `shift+down`/`shift+up` (mapped to `move_window` in the user's `kitty.conf`), so jnv's `switch_mode` focus-switch never fired. Two replacement guesses also collided: `ctrl+shift+arrow` is a kitty built-in scrollback default. The fix was bare `Ctrl+T` — a key kitty forwards.
-
 ### Step 3: Layer 2 — layout-impossible chord
 
 On non-US layouts the character itself needs a modifier, so a Ctrl-combo over it can never be typed — the terminal never emits it, and **nothing intercepts it, it simply doesn't exist**. The failure is extra-invisible because a header hint (`^/ preview`) reads as a truncated or garbled label rather than an impossible chord.
@@ -98,8 +96,6 @@ Finnish / Nordic ISO layout examples — each of these requires `Shift`/`AltGr`,
 
 **Fix:** rebind to a bare `Ctrl+<letter>` — the only Ctrl-space that exists on every layout and passes through every terminal.
 
-> Canonical break (dotfiles): every `gh` fzf picker bound `ctrl-/:toggle-preview`; on a Finnish layout the preview toggle was dead in all of them because the keyboard has no bare `/` key. Fix: rebind to bare `Ctrl+T`.
-
 ### Step 4: Layer 3 — app-side legacy key aliasing (crossterm)
 
 The key reached the app (Step 1's `show_key` printed a sequence), but legacy terminal encoding aliases distinct keys to the same byte, so a binding fires the wrong action or is unreachable:
@@ -113,20 +109,7 @@ The key reached the app (Step 1's `show_key` printed a sequence), but legacy ter
 
 **Fix — negotiate the keyboard enhancement protocol** so these disambiguate. Push `KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES` when `supports_keyboard_enhancement()` is true, and pop it on teardown:
 
-```rust
-use crossterm::event::{
-    KeyboardEnhancementFlags, PushKeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
-};
-use crossterm::terminal::supports_keyboard_enhancement;
-
-if supports_keyboard_enhancement().unwrap_or(false) {
-    execute!(stdout, PushKeyboardEnhancementFlags(
-        KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES,
-    ))?;
-}
-// ... run the app ...
-execute!(stdout, PopKeyboardEnhancementFlags)?; // on teardown
-```
+The crossterm code is in [REFERENCE.md](REFERENCE.md#crossterm-keyboard-enhancement).
 
 **Caveat — normalize events first, or the protocol breaks exact matches.** If the app matches keybinds by exact `Event` equality, enabling the protocol also makes **release/repeat events** and **`KeyEventState` lock-bits** (Caps/Num Lock) possible — both break exact matches. At the single event-read chokepoint:
 
@@ -158,7 +141,6 @@ Once the setting is on, remove per-key `send_text` workarounds (`map alt+m send_
 | Does the app receive the key at all? | `kitten show-key -m kitty` (press key; nothing printed = terminal ate it) |
 | Does the terminal claim the key? | `kitty --debug-keyboard` (grep the log for `handled as shortcut`) |
 | List user key-maps in kitty config | `grep -niE '^\s*map\s+' ~/.config/kitty/kitty.conf` |
-| Check for a map on a specific chord | `grep -niE '^\s*map\s+ctrl\+t' ~/.config/kitty/kitty.conf` |
 | Query terminal capabilities | `kitten query_terminal` |
 
 ## Quick Reference
@@ -173,5 +155,6 @@ Once the setting is on, remove per-key `send_text` workarounds (`map alt+m send_
 
 ## Related
 
+- [REFERENCE.md](REFERENCE.md): two worked diagnoses and the crossterm code
 - `kitty-plugin:kitty-session-persistence` — kitty session snapshot/restore
 - `kitty-plugin:kitty-remote-control` — the read-only kitty remote-control surface; this skill is its keyboard-interception debugging complement.
