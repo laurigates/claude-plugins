@@ -1,4 +1,4 @@
-# Mutation Testing — teeth-check.py
+# Test Teeth Check — teeth-check.py
 
 Detail for [SKILL.md](../SKILL.md) § Prove a new test can fail. The script's `--help` lists every option.
 

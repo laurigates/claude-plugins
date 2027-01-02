@@ -84,7 +84,7 @@ For the skeptic pattern itself — isolation, the refute-by-default brief, when 
 
 Writer agents turn the held findings into tests. A writer's report that the tests "kill the mutants" is a claim, not evidence, so:
 
-1. **Writers prove each kill by hand.** For every targeted mutant, apply the mutation to the source, show the new test failing with a message that names the behaviour, then revert. This is the hand-rolled harness discipline; the ways it misreports are in [hand-rolled-harness-failures.md](hand-rolled-harness-failures.md).
+1. **Writers prove each kill by hand.** For every targeted mutant, apply the mutation to the source, show the new test failing with a message that names the behaviour, then revert. This is the hand-rolled harness discipline; the ways it misreports are in `testing-plugin:test-teeth-check` § Hand-rolled harnesses.
 2. **Reviewers re-run a sample** of those hand mutations rather than reading the writer's table.
 3. **A final Stryker run over the same mutant set** is the gate. Scope it to the targeted files (`npx stryker run --mutate "<files>"`) so the score compares like with like. In the source run the targeted files went from 67.7% to 88.2%.
 

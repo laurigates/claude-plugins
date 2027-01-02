@@ -4,10 +4,10 @@
 # with `cp`. A hand-written probe that edits with `sed -i` hits the
 # `sed-inplace` block (#3043), and a skipped restore leaves the file mutated.
 # The section routes the probe through teeth-check.py of
-# testing-plugin:mutation-testing, which restores on every exit path.
+# testing-plugin:test-teeth-check, which restores on every exit path.
 #
 # Pins, scoped to the section only (from its heading to the next `## `):
-#   - names `testing-plugin:mutation-testing`, and the script path it gives exists
+#   - names `testing-plugin:test-teeth-check`, and the script path it gives exists
 #   - shows the usage shape (`--replace <file> '<before>' '<after>' -- <gate>`) and
 #     both verdicts
 #   - keeps the on-the-assertion check and the reported control
@@ -45,7 +45,7 @@ if [ -n "$section" ]; then ok "S1 section present"; else bad "S1 section 'Verify
 has() { grep -F -q -- "$1" <<<"$section"; }
 has_re() { grep -E -q -- "$1" <<<"$section"; }
 
-if has 'testing-plugin:mutation-testing'; then ok "S2 names the owning skill"; else bad "S2 does not name testing-plugin:mutation-testing"; fi
+if has 'testing-plugin:test-teeth-check'; then ok "S2 names the owning skill"; else bad "S2 does not name testing-plugin:test-teeth-check"; fi
 # shellcheck disable=SC2016 # the variable is literal text in the SKILL.md
 script_rel=$(sed -n 's/.*"${CLAUDE_SKILL_DIR}\/\([^"]*teeth-check\.py\)".*/\1/p' <<<"$section" | head -n 1)
 if [ -n "$script_rel" ] && [ -f "$here/../../$script_rel" ]; then ok "S3 script path exists"; else bad "S3 no teeth-check.py at the path the section gives: '$script_rel'"; fi
