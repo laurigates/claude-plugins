@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/laurigates/claude-plugins/compare/foundryvtt-plugin-v1.6.6...foundryvtt-plugin-v2.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **foundryvtt-plugin:** generating a FoundryVTT module needs cargo-generate, and the `--id` override is gone.
+
+### Features
+
+* **foundryvtt-plugin:** generate modules from the cargo-generate template ([#4307](https://github.com/laurigates/claude-plugins/issues/4307)) ([0c8560d](https://github.com/laurigates/claude-plugins/commit/0c8560d6f20d40f911c3c0d9ebe53fefc711d9e0))
+
 ## [1.6.6](https://github.com/laurigates/claude-plugins/compare/foundryvtt-plugin-v1.6.5...foundryvtt-plugin-v1.6.6) (2026-12-24)
 
 
