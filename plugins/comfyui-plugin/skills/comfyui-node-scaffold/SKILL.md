@@ -7,7 +7,7 @@ description: >-
   Local files only: a new ComfyUI node pack tree (TypeScript + bun build,
   CI, release-please, vitest+pytest) on @laurigates/comfy-modal-kit; no GitHub
   repo. Use when generating a new pack's files.
-allowed-tools: Bash(cargo-generate generate *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/verify-pack.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(git add *), Bash(uv sync *), Bash(bun install), Bash(pre-commit install), Bash(just check *), Bash(just assets *), Bash(bun run build *), Bash(bun run test *), Bash(npm view *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-smoke.sh *), Read, Write, Edit, Grep, Glob, TodoWrite
+allowed-tools: Bash(cargo-generate generate *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/verify-pack.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/check-fleet-drift.py *), Bash(git init -b main), Bash(git add *), Bash(uv sync *), Bash(bun install), Bash(pre-commit install), Bash(just check *), Bash(just assets *), Bash(bun run build *), Bash(bun run test *), Bash(bash ${CLAUDE_SKILL_DIR}/scripts/tests/test-template-smoke.sh *), Read, Write, Edit, Grep, Glob, TodoWrite
 ---
 
 # comfyui-node-scaffold
@@ -105,7 +105,7 @@ user to install it.
 Run it from the directory that holds the user's packs, or add
 `--destination <parent-dir>`, so the new repo lands beside them. Take `<owner>`
 (the registry publisher, also the GitHub account) and `<author>` from context: a
-sibling pack's `pyproject.toml`, the git remote, or `gh api user`. They end up in
+sibling pack's `pyproject.toml`, the git remote, or the signed-in GitHub account. They end up in
 `pyproject.toml`, the repository URLs and `LICENSE`, and have no default.
 
 Frontend-only pack:
