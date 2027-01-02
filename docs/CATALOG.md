@@ -3,7 +3,7 @@
 
 # Plugin Catalog
 
-55 plugins, 500 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
+55 plugins, 501 skills, 22 agents. Install one in Claude Code with `claude plugin install <plugin>@laurigates-claude-plugins`; the [README](../README.md#supported-harnesses) covers the other harnesses.
 
 ## AI & Agents
 
@@ -59,21 +59,21 @@
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
-| [testing-plugin](../plugins/testing-plugin/) | 24 | 1 | Test execution, TDD workflow, and testing strategies |
+| [testing-plugin](../plugins/testing-plugin/) | 25 | 1 | Test execution, TDD workflow, and testing strategies |
 
 ## CI/CD
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
 | [finops-plugin](../plugins/finops-plugin/) | 8 | 0 | GitHub Actions FinOps analysis - billing, cache usage, workflow efficiency, and waste identification |
-| [github-actions-plugin](../plugins/github-actions-plugin/) | 11 | 0 | GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix |
+| [github-actions-plugin](../plugins/github-actions-plugin/) | 12 | 0 | GitHub Actions CI/CD - workflows, authentication, inspection, auto-fix |
 
 ## Infrastructure
 
 | Plugin | Skills | Agents | Description |
 |--------|-------:|-------:|-------------|
 | [cloud-plugin](../plugins/cloud-plugin/) | 1 | 0 | Cloud provider operational skills - GCP today, provider-prefixed skill names (gcp-, hetzner-) |
-| [configure-plugin](../plugins/configure-plugin/) | 49 | 0 | Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration |
+| [configure-plugin](../plugins/configure-plugin/) | 48 | 0 | Project infrastructure standards - pre-commit, CI/CD, Docker, testing configuration |
 | [container-plugin](../plugins/container-plugin/) | 9 | 1 | Container development and deployment - Docker, registry, Skaffold |
 | [kubernetes-plugin](../plugins/kubernetes-plugin/) | 8 | 1 | Kubernetes and Helm operations - deployments, charts, releases |
 | [migration-patterns-plugin](../plugins/migration-patterns-plugin/) | 5 | 0 | Automated tool migrations (mypy→ty, black→ruff-format, flake8→ruff, ESLint→Biome) and when to remove the old tool |
